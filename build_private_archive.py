@@ -23,9 +23,17 @@ def main():
     private = root / "private"
     if not private.is_dir():
         raise ValueError("Create private/ and place the recovered encrypted experiment JSON files there.")
-    password = getpass.getpass("Passphrase to use for the unified archive (not displayed): ")
+    password = getpass.getpass("Experiment 14.0 passphrase (used for all files; not displayed): ")
     if not password:
         raise ValueError("Empty passphrase.")
+    # If the individual Experiment 14 backup is present, verify the target
+    # passphrase before accepting any alternate legacy passwords.
+    original14 = private / "experiment14.enc.json"
+    if original14.exists():
+        try:
+            decrypt(json.loads(original14.read_text(encoding="utf-8")), password, 1)
+        except InvalidTag:
+            raise ValueError("The entered passphrase does not unlock experiment14.enc.json. No files changed.")
     known_passwords = [password]
     def unlock_source(envelope, version, label):
         for candidate in known_passwords:
@@ -88,30 +96,79 @@ def main():
         if fp in fingerprints:
             raise ValueError("Duplicate experiment data: " + n)
         fingerprints.add(fp)
-    salt, iv, it = os.urandom(16), os.urandom(12), 600000
-    key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, it, 32)
-    plaintext = json.dumps({"version": 2, "experiments": entries}, separators=(",", ":")).encode()
-    envelope = {"version": 2, "algorithm": "AES-256-GCM", "kdf": "PBKDF2-SHA256", "iterations": it, "salt": salt.hex(), "iv": iv.hex(), "ciphertext": AESGCM(key).encrypt(iv, plaintext, AAD).hex()}
-    if decrypt(envelope, password, 2)["experiments"] != entries:
-        raise ValueError("Archive round-trip failed.")
-    if dest.exists():
-        backup = dest.with_name(dest.name + ".before-global.bak")
-        i = 0
-        while backup.exists():
-            i += 1
-            backup = dest.with_name(dest.name + ".before-global." + str(i) + ".bak")
-        shutil.copy2(dest, backup)
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=private, delete=False) as f:
-        json.dump(envelope, f, indent=2)
-        f.write("\n")
-        temp = Path(f.name)
-    os.replace(temp, dest)
+    # Generate all encrypted files with independent random salts and IVs.
+    # Verify the exact bytes on disk before touching the originals.
+    def encrypt_payload(payload, version):
+        salt, iv, it = os.urandom(16), os.urandom(12), 600000
+        key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, it, 32)
+        plaintext = json.dumps(payload, separators=(",", ":")).encode()
+        ciphertext = AESGCM(key).encrypt(iv, plaintext, AAD if version == 2 else None)
+        return {"version": version, "algorithm": "AES-256-GCM", "kdf": "PBKDF2-SHA256",
+                "iterations": it, "salt": salt.hex(), "iv": iv.hex(), "ciphertext": ciphertext.hex()}
+
+    targets = {private / ("experiment" + n + ".enc.json"): (1, p) for n, p in entries.items()}
+    targets[dest] = (2, {"version": 2, "experiments": entries})
+    changed = {}
+    # Preserve already-normalized files; do not rewrite them on every run.
+    for target, (version, payload) in targets.items():
+        if target.exists():
+            try:
+                if decrypt(json.loads(target.read_text(encoding="utf-8")), password, version) == payload:
+                    continue
+            except (InvalidTag, ValueError, KeyError, TypeError):
+                pass
+        changed[target] = (version, payload)
+
+    if changed:
+        with tempfile.TemporaryDirectory(prefix=".archive-stage-", dir=private) as staging:
+            staged = {}
+            for target, (version, payload) in changed.items():
+                temp = Path(staging) / target.name
+                temp.write_text(json.dumps(encrypt_payload(payload, version), indent=2) + "\n", encoding="utf-8")
+                if decrypt(json.loads(temp.read_text(encoding="utf-8")), password, version) != payload:
+                    raise ValueError("Round-trip verification failed for " + target.name + ". No originals changed.")
+                staged[target] = temp
+            # Preserve original encrypted files, including their original passwords.
+            backup = Path(tempfile.mkdtemp(prefix="archive-backup-", dir=private))
+            existing = set()
+            for target in staged:
+                if target.exists():
+                    shutil.copy2(target, backup / target.name)
+                    existing.add(target)
+            replaced = []
+            try:
+                for target, temp in staged.items():
+                    os.replace(temp, target)
+                    replaced.append(target)
+                for target, (version, payload) in targets.items():
+                    if decrypt(json.loads(target.read_text(encoding="utf-8")), password, version) != payload:
+                        raise ValueError("Final verification failed for " + target.name)
+            except BaseException:
+                failed = []
+                for target in reversed(replaced):
+                    try:
+                        if target in existing:
+                            restore = Path(staging) / (target.name + ".restore")
+                            shutil.copy2(backup / target.name, restore)
+                            os.replace(restore, target)
+                        else:
+                            target.unlink(missing_ok=True)
+                    except OSError:
+                        failed.append(target.name)
+                if failed:
+                    print("Automatic rollback incomplete for: " + ", ".join(failed), file=sys.stderr)
+                print("Original encrypted backups: " + str(backup), file=sys.stderr)
+                raise
+            print("Original encrypted backups: " + str(backup))
+    else:
+        print("All files already use the selected passphrase; no files rewritten.")
     print("Global encrypted archive ready:", ", ".join(n + ".0" for n in sorted(entries, key=int)))
-    print("Original encrypted files retained. The viewer validates each replay after unlocking.")
+    print("All individual experiment files and the unified archive now use the selected passphrase.")
+    print("The viewer validates each replay after unlocking.")
 if __name__ == "__main__":
     try:
         main()
     except InvalidTag:
-        sys.exit("Incorrect passphrase or damaged encrypted file. No archive changes written.")
+        sys.exit("Incorrect passphrase or damaged encrypted file. Check any rollback/backup message above.")
     except (ValueError, OSError, KeyError, TypeError) as e:
         sys.exit(str(e))
