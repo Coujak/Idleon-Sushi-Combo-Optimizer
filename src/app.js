@@ -1209,7 +1209,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     if(flightAnimation){flightAnimation.cancel();flightAnimation=null;}
     if(flightGhost){flightGhost.remove();flightGhost=null;}
   }
-  function drawFrame(board,move,{resolved=false,landed=false,animate=true,timing=null,preview=(!move||resolved)}={}){
+  function drawFrame(board,move,{resolved=false,landed=false,animate=true,timing=null,preview=(!move||resolved),handoff=false}={}){
     const changes=new Map(),windOrder=new Map();
     const nextMove=preview&&previewCheck.checked?
       result.moves[selected]:null;
@@ -1255,6 +1255,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
           }
         }else tile.classList.add("dim-tile");
       }
+      if(handoff&&type>=0&&nextMove&&i!==nextMove.src&&i!==nextMove.dst)tile.classList.add("dim-tile");
       if(type>=0&&nextMove&&(i===nextMove.src||i===nextMove.dst)){
         const isFrom=i===nextMove.src;
         tile.classList.remove("dim-tile");
@@ -1301,7 +1302,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     flightTimer=window.setTimeout(()=>{
       if(epoch!==flightEpoch)return;
       flightTimer=null;
-      drawFrame(move.board,null,{animate:false,preview:true});
+      drawFrame(move.board,null,{animate:false,preview:true,handoff:true});
     },neutralMs);
   }
   function landFlight(before,move,timing){
