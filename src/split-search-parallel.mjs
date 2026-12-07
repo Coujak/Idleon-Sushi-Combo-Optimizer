@@ -2,7 +2,7 @@
 // browser threads. Only small batches are copied at once; the main thread
 // remains responsive to score updates and cancellation.
 export async function scanSplitDirectionsInParallel(candidates,settings,signal,onProgress){
- const {cap,chain,mode,maxTier}=settings;
+ const {cap,chain,mode,maxTier,v6}=settings;
  const byDirection={
   supply:candidates.filter(c=>c.splitDirection==="supply"),
   engine:candidates.filter(c=>c.splitDirection==="engine")
@@ -33,12 +33,12 @@ export async function scanSplitDirectionsInParallel(candidates,settings,signal,o
    if(offset>=items.length){finish();return;}
    const batch=items.slice(offset,offset+batchSize);
    offset+=batch.length;
-   try{worker.postMessage({type:"evaluate",candidates:batch,cap,chain,mode,maxTier});}
+   try{worker.postMessage({type:"evaluate",candidates:batch,cap,chain,mode,maxTier,v6});}
    catch(error){finish(error);}
   };
   cancelJobs.push(abort);
   try{
-   worker=new Worker(new URL("./split-search-worker.mjs",import.meta.url),{type:"module"});
+   worker=new Worker(new URL("./split-search-worker.mjs?v=6",import.meta.url),{type:"module"});
    active.add(worker);
    worker.onmessage=async({data})=>{
     if(settled)return;
@@ -49,7 +49,7 @@ export async function scanSplitDirectionsInParallel(candidates,settings,signal,o
     try{
      await onProgress({direction,processed:data.processed,
       splitPercent:data.splitPercent,improved:data.improved,
-      checked:data.checked??[]});
+      checked:data.checked??[],finalists:data.finalists??[]});
     }catch(error){finish(error);return;}
     if(!settled)next();
    };
