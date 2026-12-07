@@ -1209,9 +1209,9 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     if(flightAnimation){flightAnimation.cancel();flightAnimation=null;}
     if(flightGhost){flightGhost.remove();flightGhost=null;}
   }
-  function drawFrame(board,move,{resolved=false,landed=false,animate=true,timing=null}={}){
+  function drawFrame(board,move,{resolved=false,landed=false,animate=true,timing=null,preview=(!move||resolved)}={}){
     const changes=new Map(),windOrder=new Map();
-    const nextMove=(!move||resolved)&&previewCheck.checked?
+    const nextMove=preview&&previewCheck.checked?
       result.moves[selected]:null;
     if(move){
       changes.set(move.src,"source");
@@ -1226,11 +1226,23 @@ async function showSolver(signal,foundId=null,savedOnly=false){
         }
       }
     }
-    boardGrid.replaceChildren();
+    // Preserve the actual tile elements between steps. CSS can now interpolate
+    // their focus state instead of replacing the entire board at every phase.
+    boardGrid.style.setProperty("--merge-focus-duration",
+      (prefersReducedMotion()?0:180/Number(speedSelect.value))+"ms");
     for(let i=0;i<BOARD_CELLS;i++){
       const type=recommendedSlots[i]??-1,tier=board[i]??0;
-      const tile=document.createElement("div");
-      tile.className="tile"+(type>=0?" slot-"+type:" locked")+(tier<1?" empty":"");
+      let tile=boardGrid.children[i];
+      if(!tile){tile=document.createElement("div");boardGrid.append(tile);}
+      const tierChanged=tile.dataset.replayTier!==String(tier);
+      const missing=!tierChanged&&tile.classList.contains("sushi-art-missing");
+      tile.className="tile"+(type>=0?" slot-"+type:" locked")+(tier<1?" empty":"")+
+        (missing?" sushi-art-missing":"");
+      if(tierChanged){
+        tile.replaceChildren();
+        tile.dataset.replayTier=String(tier);
+        if(type>=0&&tier>0)addSushiVisual(tile,tier);
+      }
       if(move&&type>=0){
         const change=changes.get(i);
         if(change){
@@ -1243,16 +1255,14 @@ async function showSolver(signal,foundId=null,savedOnly=false){
           }
         }else tile.classList.add("dim-tile");
       }
-      if(type>=0&&tier>0)addSushiVisual(tile,tier);
       if(type>=0&&nextMove&&(i===nextMove.src||i===nextMove.dst)){
         const isFrom=i===nextMove.src;
         tile.classList.remove("dim-tile");
         tile.classList.add("focus-tile",isFrom?"merge-next-from":"merge-next-to");
-        const marker=document.createElement("span");
-        marker.className="merge-next-marker";
+        let marker=tile.querySelector(".merge-next-marker");
+        if(!marker){marker=document.createElement("span");marker.className="merge-next-marker";tile.append(marker);}
         marker.textContent=isFrom?"FROM":"TO";
         marker.setAttribute("aria-hidden","true");
-        tile.append(marker);
       }
       if((resolved||landed)&&animate&&move&&i===move.dst&&type>=0&&!prefersReducedMotion())
         tile.classList.add("merge-landed");
@@ -1260,7 +1270,6 @@ async function showSolver(signal,foundId=null,savedOnly=false){
         (tier?" · Tier "+tier:" · Empty")+
         (changes.has(i)?" · "+changes.get(i):"")+
         (nextMove&&i===nextMove.src?" · Next source":nextMove&&i===nextMove.dst?" · Next destination":"");
-      boardGrid.append(tile);
     }
   }
   function completedScore(move){
@@ -1277,12 +1286,35 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     drawFrame(move.board,move,{resolved:true,animate:false});
     completedScore(move);
   }
+  // Use the existing settle interval for a neutral frame and a soft preview.
+  // Keep the current board and artwork in place throughout the handoff.
+  function settleFlight(move,timing){
+    cancelFlight();
+    completedScore(move);
+    if(prefersReducedMotion()||!previewCheck.checked||!result.moves[selected]){
+      drawFrame(move.board,move,{resolved:true,animate:false});
+      return;
+    }
+    const epoch=flightEpoch;
+    drawFrame(move.board,null,{animate:false,preview:false});
+    const neutralMs=Math.round(timing.settleMs*.42);
+    flightTimer=window.setTimeout(()=>{
+      if(epoch!==flightEpoch)return;
+      flightTimer=null;
+      drawFrame(move.board,null,{animate:false,preview:true});
+    },neutralMs);
+  }
   function landFlight(before,move,timing){
     cancelFlight();
     const wind=(move.events??[]).filter(event=>event.kind==="wind");
     if(!wind.length||prefersReducedMotion()){
-      drawFrame(move.board,move,{resolved:true,timing});
+      drawFrame(move.board,move,{resolved:true,timing,preview:false});
       completedScore(move);
+      if(prefersReducedMotion()){drawFrame(move.board,move,{resolved:true,animate:false});return;}
+      const epoch=flightEpoch;
+      flightTimer=window.setTimeout(()=>{
+        if(epoch===flightEpoch)settleFlight(move,timing);
+      },Math.round(420/Number(speedSelect.value)));
       return;
     }
     // Keep the old tier and artwork until the Wind wave reaches each tile.
@@ -1302,6 +1334,8 @@ async function showSolver(signal,foundId=null,savedOnly=false){
       const oldTier=landedBoard[event.at];
       landedBoard[event.at]=event.tier;
       tile.replaceChildren();
+      tile.dataset.replayTier=String(event.tier);
+      tile.classList.remove("sushi-art-missing");
       addSushiVisual(tile,event.tier);
       const art=tile.querySelector(".sushi-art");
       if(art)art.loading="eager";
@@ -1325,7 +1359,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     });
     // Autoplay timing includes the entire staggered cascade and settle time.
     flightTimer=window.setTimeout(()=>{
-      if(epoch===flightEpoch)finishFlight();
+      if(epoch===flightEpoch)settleFlight(move,timing);
     },Math.ceil(timing.windMs));
   }
   function displayStep(step){
@@ -1364,6 +1398,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
           sourceRect,destRect,gridRect,boardGrid.clientLeft,boardGrid.clientTop);
         flightGhost=sourceTile.cloneNode(true);
         flightGhost.classList.remove("focus-tile","merge-source","dim-tile","wind-active");
+        flightGhost.querySelector(".merge-next-marker")?.remove();
         flightGhost.classList.add("merge-flying-sushi");
         flightGhost.removeAttribute("title");
         flightGhost.setAttribute("aria-hidden","true");
