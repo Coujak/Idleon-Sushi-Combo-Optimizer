@@ -1081,14 +1081,17 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   let selected=0;
   const stepButtons=[];
   let flightTimer=null,flightAnimation=null,flightGhost=null,flightEpoch=0;
+  const windTimers=new Set();
   const prefersReducedMotion=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function cancelFlight(){
     flightEpoch++;
+    for(const timer of windTimers)window.clearTimeout(timer);
+    windTimers.clear();
     if(flightTimer!==null){window.clearTimeout(flightTimer);flightTimer=null;}
     if(flightAnimation){flightAnimation.cancel();flightAnimation=null;}
     if(flightGhost){flightGhost.remove();flightGhost=null;}
   }
-  function drawFrame(board,move,{resolved=false,timing=null}={}){
+  function drawFrame(board,move,{resolved=false,landed=false,animate=true,timing=null}={}){
     const changes=new Map(),windOrder=new Map();
     const nextMove=(!move||resolved)&&previewCheck.checked?
       result.moves[selected]:null;
@@ -1114,7 +1117,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
         const change=changes.get(i);
         if(change){
           tile.classList.add("focus-tile","merge-"+change);
-          if(change==="wind"){
+          if(change==="wind"&&animate&&!prefersReducedMotion()){
             tile.classList.add("wind-active");
             tile.style.setProperty("--wind-delay",
               (windOrder.get(i)*(timing?.windStaggerMs??65))+"ms");
@@ -1133,7 +1136,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
         marker.setAttribute("aria-hidden","true");
         tile.append(marker);
       }
-      if(resolved&&move&&i===move.dst&&type>=0&&!prefersReducedMotion())
+      if((resolved||landed)&&animate&&move&&i===move.dst&&type>=0&&!prefersReducedMotion())
         tile.classList.add("merge-landed");
       tile.title="Position "+(i+1)+" · "+(SLOT_NAMES[type]??"Locked")+
         (tier?" · Tier "+tier:" · Empty")+
@@ -1147,17 +1150,65 @@ async function showSolver(signal,foundId=null,savedOnly=false){
       (move?(move.kind==="move"?" · Reposition · +0":" · This merge: +"+move.score):
        " · Ready to begin");
   }
+  // Invalidate pending hits on navigation, resize, or playback option changes.
   function finishFlight(){
-    if(flightTimer===null)return;
-    window.clearTimeout(flightTimer);flightTimer=null;
-    if(flightAnimation){flightAnimation.cancel();flightAnimation=null;}
-    if(flightGhost){flightGhost.remove();flightGhost=null;}
+    if(flightTimer===null&&!windTimers.size)return;
+    cancelFlight();
     const move=result.moves[selected-1];
     if(!move)return;
-    const timing=replayMotionTiming(move,Number(speedSelect.value),
-      {reducedMotion:prefersReducedMotion()});
-    drawFrame(move.board,move,{resolved:true,timing});
+    drawFrame(move.board,move,{resolved:true,animate:false});
     completedScore(move);
+  }
+  function landFlight(before,move,timing){
+    cancelFlight();
+    const wind=(move.events??[]).filter(event=>event.kind==="wind");
+    if(!wind.length||prefersReducedMotion()){
+      drawFrame(move.board,move,{resolved:true,timing});
+      completedScore(move);
+      return;
+    }
+    // Keep the old tier and artwork until the Wind wave reaches each tile.
+    const landedBoard=before.slice();
+    landedBoard[move.src]=move.board[move.src];
+    landedBoard[move.dst]=move.board[move.dst];
+    drawFrame(landedBoard,move,{landed:true,timing});
+    let earned=landedBoard[move.dst];
+    const base=cumulative[selected-1],epoch=flightEpoch;
+    const scoreWind=(count)=>{scoreLine.textContent=
+      "Combo Meter: "+formatCompactNumber(base+earned)+" points · Wind "+count+" / "+wind.length;};
+    scoreWind(0);
+    function hit(event,index){
+      if(epoch!==flightEpoch)return;
+      const tile=boardGrid.children[event.at];
+      if(!tile)return;
+      const oldTier=landedBoard[event.at];
+      landedBoard[event.at]=event.tier;
+      tile.replaceChildren();
+      addSushiVisual(tile,event.tier);
+      const art=tile.querySelector(".sushi-art");
+      if(art)art.loading="eager";
+      tile.classList.remove("dim-tile","empty");
+      tile.classList.add("focus-tile","merge-wind","wind-active","wind-tier-upgrade");
+      tile.style.setProperty("--wind-delay","0ms");
+      tile.style.setProperty("--wind-duration",timing.windTileMs+"ms");
+      tile.style.setProperty("--wind-tier-duration",Math.min(timing.windTileMs,260/Number(speedSelect.value))+"ms");
+      tile.title="Position "+(event.at+1)+" · "+(SLOT_NAMES[recommendedSlots[event.at]]??"Locked")+
+        " · Tier "+oldTier+" → "+event.tier+" · Wind";
+      earned+=event.tier;
+      scoreWind(index+1);
+    }
+    wind.forEach((event,index)=>{
+      if(index===0){hit(event,index);return;}
+      const timer=window.setTimeout(()=>{
+        windTimers.delete(timer);
+        hit(event,index);
+      },Math.round(index*timing.windStaggerMs));
+      windTimers.add(timer);
+    });
+    // Autoplay timing includes the entire staggered cascade and settle time.
+    flightTimer=window.setTimeout(()=>{
+      if(epoch===flightEpoch)finishFlight();
+    },Math.ceil(timing.windMs));
   }
   function displayStep(step){
     cancelFlight();
@@ -1182,7 +1233,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
       const canAnimate=timing.travelMs>0&&move.src!==move.dst&&
         recommendedSlots[move.src]>=0&&recommendedSlots[move.dst]>=0&&before[move.src]>0;
       if(!canAnimate){
-        drawFrame(move.board,move,{resolved:true,timing});
+        drawFrame(move.board,move,{resolved:true,animate:false,timing});
         completedScore(move);
       }else{
         // Leave the pre-action board in place until the animated source lands.
@@ -1219,7 +1270,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
           "position "+(move.src+1)+" → "+(move.dst+1)+
           (move.kind==="move"?" · Relocating":" · Merging");
         flightTimer=window.setTimeout(()=>{
-          if(epoch===flightEpoch)finishFlight();
+          if(epoch===flightEpoch)landFlight(before,move,timing);
         },timing.travelMs);
       }
     }
@@ -1311,7 +1362,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     const frame=move?.board??solution.board;
     const frameTiming=move?replayMotionTiming(move,Number(speedSelect.value),
       {reducedMotion:true}):null;
-    drawFrame(frame,move,{resolved:Boolean(move),timing:frameTiming});
+    drawFrame(frame,move,{resolved:Boolean(move),animate:false,timing:frameTiming});
     completedScore(move);
   });
   layout.addEventListener("pointerdown",event=>{
