@@ -1,3 +1,5 @@
+import {createV6Search,screenV6Candidate,v6Budget} from "./v6-search.mjs?v=1";
+import {randomSource,mutateCandidate} from "./custom-split-search.mjs?v=6";
 import {simulateMerge,validateComboReplay,searchStaircaseCombos} from "./optimizer-core.mjs?v=1.9.9";
 import {searchTacticalCombos} from "./tactical-search.mjs?v=1.9.9";
 import {createReplayController} from "./replay-controller.mjs?v=1.7.4";
@@ -5,17 +7,17 @@ import {replayMotionTiming} from "./merge-motion.mjs?v=1.15.6";
 import {replayFlightGeometry} from "./replay-flight-geometry.mjs?v=1.18.8";
 import {buildReplayGuide,nextWindReplayStep} from "./replay-guide.mjs?v=1.18.7";
 import {buildCandidates} from "./preparation-core.mjs?v=1.9.9";
-import {getModeCandidates} from "./optimizer-modes.mjs?v=1.18.6";
+import {getModeCandidates} from "./optimizer-modes.mjs?v=6";
 import {comboSplitPercentages} from "./combo-split-strategies.mjs?v=1.18.0";
 import {FOUND_CONFIGURATIONS,buildFoundConfiguration} from "./found-configurations.mjs?v=1.18.0";
 import {unlockPrivateExperiment14,buildPrivateExperiment14Candidate} from "./private-experiment14.mjs?v=1.1.0";
 import {searchLookaheadCombos} from "./lookahead-search.mjs?v=1.9.9";
 import {throwIfCancelled,yieldToUI} from "./optimizer-run.mjs?v=1.8.1";
-import {scanSplitDirectionsInParallel} from "./split-search-parallel.mjs?v=1.18.4";
+import {scanSplitDirectionsInParallel} from "./split-search-parallel.mjs?v=6";
 import {currentRunScore,reachedCurrentRunGoal,betterRunCandidate,selectDisplayedSearchResult} from "./research-score-display.mjs?v=1.19.4";
 import {buildNovelSplitCandidates} from "./split-research-round.mjs?v=1.18.6";
 import {researchContext,loadResearchHistory,rememberEvaluatedBoards,rememberBestCandidate,
- resetResearchHistory,exportResearchData,importResearchData} from "./research-memory.mjs?v=1.18.6";
+ resetResearchHistory,exportResearchData,importResearchData} from "./research-memory.mjs?v=6";
 import {comparePreparedBoard} from "./combo-qol.mjs?v=1.18.6";
 import {renderComboReport,decoratePreparedCell} from "./combo-qol-ui.mjs?v=1.18.8";
 import {searchCombos} from "./merge-search.mjs?v=1.9.9";
@@ -531,7 +533,32 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   const arrangements=custom?[{name:"Current positions",slots}]:
    layoutOptions(slots,{movementMittens});
   const perSplit=Number($("customPerSplit").value);
-  const customSettings={splitMode:$("customSplitMode").value,perSplit};
+  const customSettings={splitMode:$("customSplitMode").value,perSplit,
+   finalists:Number($("customFinalists").value),trials:Number($("customTrials").value)};
+  if(!foundInfo&&customOptimizer&&(!Number.isSafeInteger(customSettings.finalists)||customSettings.finalists<1||
+   customSettings.finalists>50||!Number.isSafeInteger(customSettings.trials)||customSettings.trials<1||
+   customSettings.trials>200000))throw Error("Choose 1–50 finalists and 1–200,000 V6 trials per finalist.");
+  const budgetV6=v6Budget(optimizerMode,customSettings);
+  const v6Settings={cap,chain,maxTier,movementMittens,screen:budgetV6.screen,
+   timeout:Math.max(.1,Number($("comboTimeout").value)||5.5),
+   mergeTime:Math.max(.1,Number($("mergeTime").value)||1.5),
+   relocationTime:Math.max(.1,Number($("relocationTime").value)||.6)};
+  if(!foundInfo&&v6Settings.mergeTime>=v6Settings.timeout)
+   throw Error("Manual merge time must be shorter than the combo timeout.");
+  const shortlist=new Map();
+  const boardKeys=new Set();
+  function collectFinalist(candidate){
+   if(!candidate?.search)return;
+   const key=candidate.board.join(",");
+   boardKeys.add(key);
+   const bucket=(candidate.researchContext??"current")+"|"+(candidate.splitPercent??"simple");
+   const entries=shortlist.get(bucket)??[];
+   if(!entries.some(x=>x.board.join(",")===key)){
+    entries.push(candidate);entries.sort((a,b)=>b.search.score-a.search.score||a.search.remaining-b.search.remaining);
+    if(entries.length>3)entries.length=3;
+    shortlist.set(bucket,entries);
+   }
+  }
   if(!custom&&optimizerMode==="optimizer5"&&(!Number.isSafeInteger(perSplit)||perSplit<1||perSplit>1000))
    throw Error("Choose 1–1,000 configurations per unique split.");
   const dualSplit=!custom&&!foundInfo&&["optimizer1","optimizer2","optimizer3","optimizer4","optimizer5"].includes(optimizerMode);
@@ -544,7 +571,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     let prepared;
     if(dualSplit){
       const context=researchContext({maxTier,cap,chain,selectedBase,
-       protectHighest:protectTier64,slots:layout.slots});
+       protectHighest:protectTier64,slots:layout.slots,execution:v6Settings});
       const history=await loadResearchHistory(context);
       researchState.contexts.set(context,history);
       researchState.checkedBefore+=history.seen.size;
@@ -685,15 +712,11 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   if(custom){
     const board=getCustomBoard().slice();
     if(board.filter(v=>v>0).length<2)throw Error("Place at least two sushi on the custom board.");
-    const greedy=searchCombos(board,cap,chain,4,board.filter(v=>v>0).length-1,mode,maxTier);
-    await yieldToUI(signal);
-    const beam=beamSearchCombos(board,cap,chain,board.filter(v=>v>0).length-1,greedy,maxTier);
-    await yieldToUI(signal);
-    let search=searchStaircaseCombos(board,cap,chain,slots,beam,{maximumTier:maxTier});
-    await yieldToUI(signal);
-    search=searchTacticalCombos(board,cap,chain,slots,search,{depth:14,width:12,branchLimit:16,maximumTier:maxTier});
-    await yieldToUI(signal);
-    solution={board,slots,layoutName:"Current positions",base:"custom",shape:"user-defined",name:"Custom board",search,testedCandidates:1};
+    const protectedPosition=protectTier64?board.findIndex(t=>t===Math.max(64,maxTier)):null;
+    const candidate={board,slots,layoutName:"Current positions",base:"custom",shape:"user-defined",name:"Custom board",
+     strategySections:{protectedPosition:protectedPosition>=0&&protectedPosition!==null?protectedPosition:null}};
+    solution={...screenV6Candidate(candidate,v6Settings,budgetV6.screen),testedCandidates:1};
+    collectFinalist(solution);
     updateLiveScore();
     progress(1);
   }else{
@@ -702,7 +725,8 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     try{
     if(dualSplit&&typeof Worker!=="undefined"&&total>0){
       await scanSplitDirectionsInParallel(candidates,
-       {cap,chain,mode,maxTier},signal,async({direction,processed,splitPercent,improved,checked})=>{
+       {cap,chain,mode,maxTier,v6:v6Settings},signal,async({direction,processed,splitPercent,improved,checked,finalists})=>{
+        for(const candidate of finalists)collectFinalist(candidate);
         // Only report work as checked after a Worker completes its batch.
         if(improved)await persistWinner(improved);
         if(checked?.length)await rememberEvaluatedBoards(checked);
@@ -737,8 +761,14 @@ async function showSolver(signal,foundId=null,savedOnly=false){
       for(let i=0;i<candidates.length;i++){
         throwIfCancelled(signal);
         const candidate=candidates[i];
-        const greedy=candidate.privateSearch??searchCombos(candidate.board,cap,chain,4,positions.length-1,mode,maxTier);
-        const search=candidate.privateSearch??searchStaircaseCombos(candidate.board,cap,chain,candidate.slots,greedy,{maximumTier:maxTier});
+        let search;
+        if(!foundInfo){
+         const evaluated=screenV6Candidate(candidate,v6Settings,budgetV6.screen);
+         search=evaluated.search;collectFinalist(evaluated);
+        }else{
+         const greedy=candidate.privateSearch??searchCombos(candidate.board,cap,chain,4,positions.length-1,mode,maxTier);
+         search=candidate.privateSearch??searchStaircaseCombos(candidate.board,cap,chain,candidate.slots,greedy,{maximumTier:maxTier});
+        }
         if(!solution||search.score>solution.search.score||(search.score===solution.search.score&&search.remaining<solution.search.remaining)){
           solution={...candidate,search};
           overallWinner=solution;
@@ -785,7 +815,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     // Never mutate the saved candidate's search object during refinement.
     solution={...selected,search:{...selected.search},
      testedCandidates:dualSplit?evaluatedCount:candidates.length};
-    if(!privateFound&&!winningIsFromCache&&!activeSearch?.keepBestRequested){
+    if(foundInfo&&!privateFound&&!winningIsFromCache&&!activeSearch?.keepBestRequested){
      try{
       $("optimizerProgressText").textContent="Refining the best preparation…";
       await yieldToUI(signal);
@@ -817,6 +847,92 @@ async function showSolver(signal,foundId=null,savedOnly=false){
      // Refinement updates history only when this run breaks the record.
      if(betterRunCandidate(solution,overallWinner))overallWinner=solution;
     }
+  }
+  // All active strategies now share full-sequence optimization. Historical
+  // showcase boards retain their existing playback path and are never seeds.
+  if(!foundInfo&&!savedOnly&&!signal.aborted){
+   if(solution)collectFinalist(solution);
+   if(previousRecord)collectFinalist(previousRecord);
+   const ranked=[...shortlist.values()].flat().sort((a,b)=>b.search.score-a.search.score||a.search.remaining-b.search.remaining);
+   const finalists=[],used=new Set(),ratios=new Set();
+   const add=c=>{if(!c||finalists.length>=budgetV6.finalists)return;
+    const key=c.board.join(",");if(used.has(key))return;
+    used.add(key);finalists.push(c);ratios.add(c.splitPercent);};
+   // Reserve half the finalist places for top scores and half for different splits.
+   ranked.slice(0,Math.ceil(budgetV6.finalists/2)).forEach(add);
+   for(const c of ranked)if(!ratios.has(c.splitPercent))add(c);
+   for(const c of ranked)add(c);
+   const refined=[];
+   let trialDone=0;
+   const mutationCount=dualSplit?budgetV6.mutations:0;
+   const mutationTrials=Math.max(1,Math.min(200,Math.ceil(budgetV6.trials/10)));
+   const trialTotal=finalists.length*budgetV6.trials+mutationCount*mutationTrials;
+   $("optimizerDualProgress").classList.add("hidden");
+   $("optimizerSingleProgress").classList.remove("hidden");
+   $("optimizerProgressBar").max=Math.max(1,trialTotal);
+   $("optimizerProgressBar").value=0;
+   const updateTrialProgress=(label)=>{
+    $("optimizerProgressBar").value=trialDone;
+    $("optimizerProgressText").textContent="V6 · "+label+" · "+formatCompactNumber(trialDone)+" / "+formatCompactNumber(trialTotal)+" sequence trials";
+   };
+   const acceptV6=async(candidate,search)=>{
+    const result={...candidate,search,testedCandidates:dualSplit?evaluatedCount:1};
+    if(dualSplit){
+     if(betterRunCandidate(result,currentRunSolution)){
+      currentRunSolution=result;solution=result;runBest=search.score;
+      await persistWinner(result);
+     }
+     if(betterRunCandidate(result,overallWinner))overallWinner=result;
+    }else if(betterRunCandidate(result,solution))solution=result;
+    updateLiveScore();
+    if(reachedCurrentRunGoal(goal,dualSplit?runBest:solution?.search?.score)&&!signal.aborted)requestKeepBest();
+    return result;
+   };
+   const refine=async(candidate,count,label,seed)=>{
+    const engine=createV6Search(candidate.board,candidate.slots,{...v6Settings,
+     protectedPosition:candidate.strategySections?.protectedPosition??null},candidate.search,seed);
+    let bestScore=candidate.search?.score??-1;
+    let last=null;
+    for(let done=0;done<count;){
+     throwIfCancelled(signal);
+     const batch=Math.min(8,count-done);
+     const search=engine.step(batch);
+     done+=batch;trialDone+=batch;
+     if(search.score>bestScore||(!last&&done===count)){
+      last=await acceptV6(candidate,search);bestScore=search.score;
+     }
+     updateTrialProgress(label);
+     await yieldToUI(signal);
+    }
+    return {...candidate,search:engine.best};
+   };
+   try{
+    for(let i=0;i<finalists.length;i++){
+     const result=await refine(finalists[i],budgetV6.trials,"Refining board "+(i+1)+" / "+finalists.length,((i+1)*7919+researchState.checkedBefore)>>>0);
+     refined.push(result);
+    }
+    const random=randomSource((researchState.checkedBefore+trialDone+18917)>>>0);
+    for(let i=0;i<mutationCount&&refined.length;i++){
+     throwIfCancelled(signal);
+     refined.sort((a,b)=>b.search.score-a.search.score);
+     const parent=refined[i%Math.min(refined.length,Math.max(1,budgetV6.finalists))];
+     if(!Number.isInteger(parent.supplyCount))continue;
+     const positions=parent.slots.map((v,p)=>v>=0?p:-1).filter(p=>p>=0);
+     const board=mutateCandidate(parent,positions,selectedBase,maxTier,random);
+     const key=board.join(",");
+     if(boardKeys.has(key)||researchState.contexts.get(parent.researchContext)?.seen.has(key))continue;
+     boardKeys.add(key);
+     const candidate={...parent,board,search:null,name:"V6 · refined "+parent.splitPercent+"/"+(100-parent.splitPercent),variant:"V6 board mutation"};
+     const result=await refine(candidate,mutationTrials,"Refining tier distributions",((i+1)*104729)>>>0);
+     refined.push(result);
+     if(parent.researchContext){
+      await rememberEvaluatedBoards([{context:parent.researchContext,key}]);evaluatedCount++;
+     }
+    }
+   }catch(error){
+    if(!(error?.name==="AbortError"&&activeSearch?.keepBestRequested))throw error;
+   }
+   if(dualSplit&&currentRunSolution)solution={...currentRunSolution,testedCandidates:evaluatedCount};
   }
   if(signal.aborted&&!activeSearch?.keepBestRequested)throwIfCancelled(signal);
   if(!solution||!solution.search)throw Error("No valid preparations for these tier settings.");
@@ -1468,7 +1584,7 @@ function updateOptimizerModeHint(){
  $("optimizerModeBenchmark").textContent=info.benchmark===null?
   (info.kind==="split"?"Search at your settings":info.id==="adaptive"?"Simulated at your settings":preview?"Future-tier preview":"Flexible setups"):
   (preview?"Historical T64 benchmark: ":"")+formatCompactNumber(info.benchmark)+" simulated pts";
- $("optimizerModeHint").textContent=info.summary+(preview?
+ $("optimizerModeHint").textContent=info.summary+" · Shared V6 sequence search."+(preview?
   " Above-T64 tiers have not been confirmed in this save. Historical experiment benchmarks remain T64/T58 only.":"");
  const isCustom=info.id==="optimizer5";
  // Custom controls use the same main settings grid as every other mode.
@@ -1481,7 +1597,7 @@ function updateOptimizerModeHint(){
   ...comboSplitPercentages(resolution,"engine")]);
  $("customSearchEstimate").textContent=budget?
   ratios.size+" unique splits × "+budget+" distinct configurations = up to "+
-  formatCompactNumber(ratios.size*budget)+" preparations per slot arrangement. Actual counts can be lower where the search cannot generate enough unique boards.":
+  formatCompactNumber(ratios.size*budget)+" preparations per slot arrangement · "+$("customFinalists").value+" finalists × "+$("customTrials").value+" V6 trials. Actual counts may be lower for duplicate layouts.":
   "Enter a whole number between 1 and 1,000.";
  for(const row of $("modeComparisonRows").rows)row.classList.toggle("is-selected",row.dataset.mode===info.id);
 }
@@ -1489,6 +1605,8 @@ initModePicker();
 $("optimizerMode").addEventListener("change",updateOptimizerModeHint);
 $("customSplitMode").addEventListener("change",updateOptimizerModeHint);
 $("customPerSplit").addEventListener("input",updateOptimizerModeHint);
+$("customFinalists").addEventListener("input",updateOptimizerModeHint);
+$("customTrials").addEventListener("input",updateOptimizerModeHint);
 const selectedPrivateExperiment=()=>PRIVATE_EXPERIMENTS.find(item=>item.id===$("foundConfiguration").value)||null;
 let privateUnlockPending=false;
 function clearPrivateReplay(){
