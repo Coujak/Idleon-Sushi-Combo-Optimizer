@@ -23,9 +23,32 @@ def main():
     private = root / "private"
     if not private.is_dir():
         raise ValueError("Create private/ and place the recovered encrypted experiment JSON files there.")
-    password = getpass.getpass("Existing research passphrase (not displayed): ")
+    password = getpass.getpass("Passphrase to use for the unified archive (not displayed): ")
     if not password:
         raise ValueError("Empty passphrase.")
+    known_passwords = [password]
+    def unlock_source(envelope, version, label):
+        for candidate in known_passwords:
+            try:
+                result = decrypt(envelope, candidate, version)
+                print(label + ": decrypted successfully.")
+                return result
+            except InvalidTag:
+                pass
+        print(label + ": none of the entered passphrases matched (or authentication failed).")
+        while True:
+            candidate = getpass.getpass("Original passphrase for " + label + " (blank to cancel safely): ")
+            if not candidate:
+                raise ValueError("Migration cancelled at " + label + ". No archive changes written.")
+            try:
+                result = decrypt(envelope, candidate, version)
+                if candidate not in known_passwords:
+                    known_passwords.append(candidate)
+                print(label + ": decrypted successfully.")
+                return result
+            except InvalidTag:
+                print(label + ": authentication failed. Try its original passphrase or cancel.")
+
     dest = private / "experiments.enc.json"
     entries = {}
     def add(n, p):
@@ -43,20 +66,20 @@ def main():
     if dest.exists():
         archive = json.loads(dest.read_text(encoding="utf-8"))
         if archive.get("version") == 2:
-            plain = decrypt(archive, password, 2)
+            plain = unlock_source(archive, 2, "Existing unified archive")
             if plain.get("version") != 2:
                 raise ValueError("Invalid decrypted archive.")
             for n, p in plain["experiments"].items():
                 add(n, p)
         elif archive.get("version") == 1 and isinstance(archive.get("experiments"), dict):
             for n, e in archive["experiments"].items():
-                add(n, decrypt(e, password, 1))
+                add(n, unlock_source(e, 1, "Experiment " + n + ".0 (existing archive)"))
         else:
             raise ValueError("Existing archive format unrecognized.")
     for path in sorted(private.glob("experiment*.enc.json")):
         match = re.fullmatch(r"experiment(\d+)\.enc\.json", path.name)
         if match:
-            add(match.group(1), decrypt(json.loads(path.read_text(encoding="utf-8")), password, 1))
+            add(match.group(1), unlock_source(json.loads(path.read_text(encoding="utf-8")), 1, path.name))
     if not entries:
         raise ValueError("No experiments found in private/.")
     fingerprints = set()
