@@ -8,7 +8,7 @@ import {buildCandidates} from "./preparation-core.mjs?v=1.9.9";
 import {getModeCandidates} from "./optimizer-modes.mjs?v=1.18.6";
 import {comboSplitPercentages} from "./combo-split-strategies.mjs?v=1.18.0";
 import {FOUND_CONFIGURATIONS,buildFoundConfiguration} from "./found-configurations.mjs?v=1.18.0";
-import {unlockPrivateExperiment14,buildPrivateExperiment14Candidate} from "./private-experiment14.mjs?v=1.0.0";
+import {unlockPrivateExperiment14,buildPrivateExperiment14Candidate} from "./private-experiment14.mjs?v=1.1.0";
 import {searchLookaheadCombos} from "./lookahead-search.mjs?v=1.9.9";
 import {throwIfCancelled,yieldToUI} from "./optimizer-run.mjs?v=1.8.1";
 import {scanSplitDirectionsInParallel} from "./split-search-parallel.mjs?v=1.18.4";
@@ -38,11 +38,11 @@ let customBoard=null;
 let replayCleanup=()=>{};
 let preparedOutlineCleanup=()=>{};
 let activeSearch=null;
-const PRIVATE_EXPERIMENTS=Object.freeze([14,15,16,17].map(number=>Object.freeze({
+const PRIVATE_EXPERIMENTS=[14,15,16,17,18].map(number=>Object.freeze({
  id:"experimental"+number,number,name:"Experiment "+number+".0 · Private",private:true
-})));
+}));
 const selectableExperiments=[...FOUND_CONFIGURATIONS,...PRIVATE_EXPERIMENTS];
-let unlockedExperiment14=null;
+const unlockedPrivateExperiments=new Map();
 let privateReplayVisible=false;
 // The same score bubble shows provisional best scores and the final
 // replay-validated estimate. It stays visible while detailed results are hidden.
@@ -502,7 +502,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   const mode="descending domino";
   const foundInfo=foundId?selectableExperiments.find(config=>config.id===foundId):null;
   const privateFound=foundInfo?.private===true;
-  if(privateFound&&!unlockedExperiment14)throw Error("Unlock the selected private Experiment before replaying.");
+  if(privateFound&&!unlockedPrivateExperiments.has(foundId))throw Error("Unlock the selected private Experiment before replaying.");
   if(foundId&&!foundInfo)throw Error("Unknown found configuration");
   const optimizerMode=foundInfo?foundInfo.id:getModeInfo($("optimizerMode").value).id;
   const optimizerModeLabel=foundInfo?"Found configuration · "+foundInfo.name:
@@ -566,7 +566,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     }else{
       prepared=foundInfo?
        [privateFound?(maxTier===64&&cap===58&&chain===25&&protectTier64?
-        buildPrivateExperiment14Candidate(unlockedExperiment14,layoutPositions,foundInfo.number):null):
+        buildPrivateExperiment14Candidate(unlockedPrivateExperiments.get(foundId),layoutPositions,foundInfo.number):null):
         buildFoundConfiguration(foundId,layoutPositions,maxTier,cap,chain,protectTier64)].filter(Boolean):
        getModeCandidates(layoutPositions,maxTier,cap,selectedBase,chain,protectTier64,optimizerMode,customSettings);
     }
@@ -1373,22 +1373,24 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   showPlaybackState(false);
   displayStep(0);
 }
-function initModePicker(){
- const selector=$("optimizerMode"),old=selector.value,rows=$("modeComparisonRows");
- selector.replaceChildren();rows.replaceChildren();
- const shownModes=MODE_CATALOG.filter(m=>m.kind==="split");
+function refreshFoundConfigurations(){
  const found=$("foundConfiguration"),oldFound=found.value;
  found.replaceChildren();
  const placeholder=document.createElement("option");
  placeholder.value="";placeholder.textContent="Choose an Experiment…";found.append(placeholder);
  for(const entry of selectableExperiments){
-  const option=document.createElement("option");
-  option.value=entry.id;
-  option.textContent=entry.private?entry.name+" · Locked":
+  const option=document.createElement("option");option.value=entry.id;
+  option.textContent=entry.private?entry.name+(unlockedPrivateExperiments.size?(unlockedPrivateExperiments.has(entry.id)?" · Unlocked":" · Data missing"):" · Locked"):
    entry.name+" · "+formatCompactNumber(entry.benchmark)+" simulated pts";
   found.append(option);
  }
  found.value=selectableExperiments.some(entry=>entry.id===oldFound)?oldFound:"";
+}
+function initModePicker(){
+ const selector=$("optimizerMode"),old=selector.value,rows=$("modeComparisonRows");
+ selector.replaceChildren();rows.replaceChildren();
+ const shownModes=MODE_CATALOG.filter(m=>m.kind==="split");
+ refreshFoundConfigurations();
  for(const mode of shownModes){
   const option=document.createElement("option");option.value=mode.id;option.textContent=modeOptionLabel(mode);selector.append(option);
   const row=document.createElement("tr");row.dataset.mode=mode.id;
@@ -1435,72 +1437,91 @@ $("optimizerMode").addEventListener("change",updateOptimizerModeHint);
 $("customSplitMode").addEventListener("change",updateOptimizerModeHint);
 $("customPerSplit").addEventListener("input",updateOptimizerModeHint);
 const selectedPrivateExperiment=()=>PRIVATE_EXPERIMENTS.find(item=>item.id===$("foundConfiguration").value)||null;
-const privateFoundSelected=()=>Boolean(selectedPrivateExperiment());
-function clearPrivateExperiment14(){
- unlockedExperiment14=null;
- $("privateExperiment14Password").value="";
- $("privateExperiment14Status").textContent="Locked · unlock to replay";
- $("unlockPrivateExperiment14").textContent="Unlock private experiment";
+let privateUnlockPending=false;
+function clearPrivateReplay(){
  if(privateReplayVisible){
   disposeReplay();preparedOutlineCleanup();preparedOutlineCleanup=()=>{};
-  $("solverSteps").replaceChildren();
-  $("solverResults").classList.add("hidden");
-  $("solverScoreBubble").classList.add("hidden");
-  $("solverScore").textContent="—";
-  $("solverNote").textContent="Private replay locked.";
-  privateReplayVisible=false;
+  $("solverSteps").replaceChildren();$("solverResults").classList.add("hidden");
+  $("solverScoreBubble").classList.add("hidden");$("solverScore").textContent="—";
+  $("solverNote").textContent="Private replay closed.";privateReplayVisible=false;
  }
 }
+function clearPrivateExperiment14(){
+ unlockedPrivateExperiments.clear();$("privateExperiment14Password").value="";
+ $("privateExperiment14Status").textContent="All private experiments locked.";
+ clearPrivateReplay();refreshFoundConfigurations();
+}
+function privateHex(value,length){
+ if(typeof value!=="string"||value.length!==length*2||!/^[0-9a-f]+$/i.test(value))throw Error("Invalid encrypted archive format.");
+ return Uint8Array.from(value.match(/../g),part=>Number.parseInt(part,16));
+}
+async function openGlobalExperimentArchive(envelope,password){
+ if(envelope?.version!==2||envelope.algorithm!=="AES-256-GCM"||envelope.kdf!=="PBKDF2-SHA256"||
+ !Number.isInteger(envelope.iterations)||envelope.iterations<400000||envelope.iterations>1500000||
+ typeof envelope.ciphertext!=="string"||envelope.ciphertext.length<32||envelope.ciphertext.length%2)
+ throw Error("Invalid unified archive. Run the global archive updater to migrate legacy files.");
+ if(!globalThis.crypto?.subtle)throw Error("Browser encryption unavailable. Use localhost or HTTPS.");
+ const encoder=new TextEncoder();
+ const material=await crypto.subtle.importKey("raw",encoder.encode(password),"PBKDF2",false,["deriveKey"]);
+ const key=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:privateHex(envelope.salt,16),iterations:envelope.iterations},material,{name:"AES-GCM",length:256},false,["decrypt"]);
+ const data=await crypto.subtle.decrypt({name:"AES-GCM",iv:privateHex(envelope.iv,12),additionalData:encoder.encode("Idleon Sushi private experiment archive v2")},key,privateHex(envelope.ciphertext,envelope.ciphertext.length/2));
+ const archive=JSON.parse(new TextDecoder().decode(data));
+ if(archive?.version!==2||!archive.experiments||typeof archive.experiments!=="object"||Array.isArray(archive.experiments))throw Error("Invalid decrypted archive.");
+ const pending=new Map(),seen=new Set(),invalid=[];
+ for(const [n,payload] of Object.entries(archive.experiments)){
+  const number=Number(n);
+  if(!Number.isSafeInteger(number)||number<14||String(number)!==n||payload?.experimentNumber!==number)throw Error("Experiment identifier mismatch: "+n);
+  const fingerprint=JSON.stringify([payload.board,payload.actions,payload.score]);
+  if(seen.has(fingerprint))throw Error("Duplicate experiment data: "+n);
+  seen.add(fingerprint);
+  if(!buildPrivateExperiment14Candidate(payload,Array.from({length:100},(_,i)=>i),number)){invalid.push(n+".0");continue;}
+  pending.set("experimental"+n,payload);
+ }
+ if(!pending.size)throw Error("No valid experiment replays in archive. Invalid: "+invalid.join(", "));
+ return {pending,invalid};
+}
 const updateFoundButton=()=>{
- const privateSelected=privateFoundSelected();
- $("privateExperiment14Gate").classList.toggle("hidden",!privateSelected);
- if(privateSelected){const number=selectedPrivateExperiment().number;
-  $("privateExperiment14Explanation").textContent="Experiment "+number+".0 is encrypted. Enter its passphrase to unlock Replay found board; decryption stays in this browser.";
-  if(!unlockedExperiment14)$("unlockPrivateExperiment14").textContent="Unlock Experiment "+number+".0";
- }
- $("runFoundConfiguration").disabled=!$("foundConfiguration").value||
-  (privateSelected&&!unlockedExperiment14)||Boolean(activeSearch);
+ const selected=selectedPrivateExperiment(),unlocked=unlockedPrivateExperiments.size>0;
+ $("privateExperiment14Gate").classList.remove("hidden");
+ $("privateExperiment14Explanation").textContent=unlocked?
+  "Private archive unlocked. All available experiments can be replayed without re-entering your passphrase.":
+  "Enter the research passphrase once to unlock all available experiments locally.";
+ $("unlockPrivateExperiment14").textContent=unlocked?"Lock All Experiments":"Unlock All Experiments";
+ $("privateExperiment14Password").disabled=unlocked||privateUnlockPending||Boolean(activeSearch);
+ $("unlockPrivateExperiment14").disabled=privateUnlockPending||Boolean(activeSearch);
+ $("foundConfiguration").disabled=Boolean(activeSearch)||privateUnlockPending;
+ $("runFoundConfiguration").disabled=!$("foundConfiguration").value||(Boolean(selected)&&!unlockedPrivateExperiments.has(selected.id))||Boolean(activeSearch)||privateUnlockPending;
 };
-$("foundConfiguration").addEventListener("change",()=>{
- clearPrivateExperiment14();
- updateFoundButton();
-});
+$("foundConfiguration").addEventListener("change",()=>{clearPrivateReplay();updateFoundButton();});
 $("unlockPrivateExperiment14").addEventListener("click",async()=>{
- if(!privateFoundSelected()||activeSearch)return;
- if(unlockedExperiment14){
-  clearPrivateExperiment14();updateFoundButton();return;
- }
- const field=$("privateExperiment14Password");
- const password=field.value;
- if(!password){
-  $("privateExperiment14Status").textContent="Enter your passphrase to unlock.";
-  return;
- }
- const button=$("unlockPrivateExperiment14");
- button.disabled=true;
- $("privateExperiment14Status").textContent="Unlocking encrypted experiment locally…";
+ if(activeSearch||privateUnlockPending)return;
+ if(unlockedPrivateExperiments.size){clearPrivateExperiment14();updateFoundButton();return;}
+ const field=$("privateExperiment14Password"),password=field.value;
+ if(!password){$("privateExperiment14Status").textContent="Enter your passphrase to unlock.";return;}
+ privateUnlockPending=true;updateFoundButton();
+ $("privateExperiment14Status").textContent="Unlocking private archive locally…";
  try{
-  const response=await fetch("./private/experiment14.enc.json",{cache:"no-store"});
-  if(!response.ok)
-   throw Error("Encrypted research file not found. Keep private/experiment14.enc.json in your local project.");
-  const envelope=await response.json();
-  const payload=await unlockPrivateExperiment14(envelope,password);
-  if(privateFoundSelected()){
-   unlockedExperiment14=payload;
-   $("privateExperiment14Status").textContent="Unlocked in this session · Replay found board is ready.";
-   button.textContent="Lock Experiment 14.0";
+  const response=await fetch("./private/experiments.enc.json",{cache:"no-store"});
+  if(!response.ok)throw Error("Cannot load private/experiments.enc.json (HTTP "+response.status+"). Run the archive updater locally.");
+  const {pending,invalid}=await openGlobalExperimentArchive(await response.json(),password);
+  for(const [id,payload] of pending){
+   if(!PRIVATE_EXPERIMENTS.some(e=>e.id===id)){
+    const number=payload.experimentNumber;
+    const entry=Object.freeze({id,number,name:"Experiment "+number+".0 · Private",private:true});
+    PRIVATE_EXPERIMENTS.push(entry);selectableExperiments.push(entry);
+   }
+   unlockedPrivateExperiments.set(id,payload);
   }
+  refreshFoundConfigurations();
+  const missing=PRIVATE_EXPERIMENTS.filter(e=>!pending.has(e.id)&&!invalid.includes(e.number+".0")).map(e=>e.number+".0");
+  $("privateExperiment14Status").textContent=pending.size+" experiment(s) unlocked."+(missing.length?" Missing data: "+missing.join(", ")+".":"")+(invalid.length?" Invalid replays: "+invalid.join(", ")+".":"");
  }catch(error){
-  $("privateExperiment14Status").textContent=
-   "Unable to unlock: "+(error?.name==="OperationError"?
-    "incorrect passphrase or damaged encrypted data.":String(error.message??error));
- }finally{
-  field.value="";button.disabled=false;updateFoundButton();
- }
+  unlockedPrivateExperiments.clear();refreshFoundConfigurations();
+  console.error("Private archive unlock failed:",error);
+  $("privateExperiment14Status").textContent="Unable to unlock: "+(error?.name==="OperationError"?"incorrect passphrase or damaged archive.":String(error.message??error));
+ }finally{field.value="";privateUnlockPending=false;updateFoundButton();}
 });
-$("privateExperiment14Password").addEventListener("keydown",event=>{
- if(event.key==="Enter"){event.preventDefault();$("unlockPrivateExperiment14").click();}
-});
+$("privateExperiment14Password").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();$("unlockPrivateExperiment14").click();}});
 updateFoundButton();
 updateOptimizerModeHint();
 function updateCancelControls(state){
@@ -1602,7 +1623,7 @@ $("clearResearchHistory").addEventListener("click",async()=>{
 });
 async function executeConfiguredSearch(foundId=null,savedOnly=false){
   if(!imported){$("solverNote").textContent="Import a valid game save JSON first.";return;}
-  if(activeSearch)return;
+  if(activeSearch||privateUnlockPending)return;
   disposeReplay();
   if(privateReplayVisible){
    preparedOutlineCleanup();preparedOutlineCleanup=()=>{};
@@ -1612,6 +1633,7 @@ async function executeConfiguredSearch(foundId=null,savedOnly=false){
   privateReplayVisible=false;
   const controller=new AbortController();
   activeSearch=controller;
+  updateFoundButton();
   controller.keepBestRequested=false;controller.hasResult=false;
   const runButton=$("runSolver"),foundButton=$("runFoundConfiguration");
   const button=foundId?foundButton:runButton;
@@ -1633,7 +1655,7 @@ async function executeConfiguredSearch(foundId=null,savedOnly=false){
     // candidate catalogue, which otherwise blocks the main JS thread.
     await yieldToUI(controller.signal);
     await showSolver(controller.signal,foundId,savedOnly);
-    privateReplayVisible=foundId===PRIVATE_EXPERIMENT_14.id;
+    privateReplayVisible=unlockedPrivateExperiments.has(foundId);
     if(!controller.keepBestRequested)throwIfCancelled(controller.signal);
     $("solverResults").classList.remove("hidden");
     $("optimizerProgressText").textContent=controller.keepBestRequested?
@@ -1650,7 +1672,8 @@ async function executeConfiguredSearch(foundId=null,savedOnly=false){
       $("solverNote").textContent="Search cancelled. No incomplete results were shown.";
     }else{
       $("solverNote").textContent="Optimizer error: "+String(e.message??e);
-      $("optimizerProgressText").textContent="Optimization failed";
+      console.error("Optimizer error:",e);
+      $("optimizerProgressText").textContent="Optimization failed: "+String(e.message??e);
     }
   }finally{
     if(activeSearch===controller)activeSearch=null;
