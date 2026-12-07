@@ -38,11 +38,13 @@ let customBoard=null;
 let replayCleanup=()=>{};
 let preparedOutlineCleanup=()=>{};
 let activeSearch=null;
-const PRIVATE_EXPERIMENTS=[14,15,16,17,18].map(number=>Object.freeze({
+const PRIVATE_EXPERIMENTS=[14,15,16,17,18,19].map(number=>Object.freeze({
  id:"experimental"+number,number,name:"Experiment "+number+".0 · Private",private:true
 }));
 const selectableExperiments=[...FOUND_CONFIGURATIONS,...PRIVATE_EXPERIMENTS];
 const unlockedPrivateExperiments=new Map();
+const invalidPrivateExperiments=new Set();
+let privateArchiveOpened=false;
 let privateReplayVisible=false;
 // The same score bubble shows provisional best scores and the final
 // replay-validated estimate. It stays visible while detailed results are hidden.
@@ -1380,7 +1382,7 @@ function refreshFoundConfigurations(){
  placeholder.value="";placeholder.textContent="Choose an Experiment…";found.append(placeholder);
  for(const entry of selectableExperiments){
   const option=document.createElement("option");option.value=entry.id;
-  option.textContent=entry.private?entry.name+(unlockedPrivateExperiments.size?(unlockedPrivateExperiments.has(entry.id)?" · Unlocked":" · Data missing"):" · Locked"):
+  option.textContent=entry.private?entry.name+(privateArchiveOpened?(unlockedPrivateExperiments.has(entry.id)?" · Unlocked":invalidPrivateExperiments.has(entry.id)?" · Invalid replay":" · Data missing"):" · Locked"):
    entry.name+" · "+formatCompactNumber(entry.benchmark)+" simulated pts";
   found.append(option);
  }
@@ -1447,7 +1449,7 @@ function clearPrivateReplay(){
  }
 }
 function clearPrivateExperiment14(){
- unlockedPrivateExperiments.clear();$("privateExperiment14Password").value="";
+ unlockedPrivateExperiments.clear();invalidPrivateExperiments.clear();privateArchiveOpened=false;$("privateExperiment14Password").value="";
  $("privateExperiment14Status").textContent="All private experiments locked.";
  clearPrivateReplay();refreshFoundConfigurations();
 }
@@ -1504,19 +1506,21 @@ $("unlockPrivateExperiment14").addEventListener("click",async()=>{
   const response=await fetch("./private/experiments.enc.json",{cache:"no-store"});
   if(!response.ok)throw Error("Cannot load private/experiments.enc.json (HTTP "+response.status+"). Run the archive updater locally.");
   const {pending,invalid}=await openGlobalExperimentArchive(await response.json(),password);
-  for(const [id,payload] of pending){
+  privateArchiveOpened=true;
+  for(const n of invalid)invalidPrivateExperiments.add("experimental"+Number.parseInt(n,10));
+  for(const id of [...pending.keys(),...invalidPrivateExperiments]){
    if(!PRIVATE_EXPERIMENTS.some(e=>e.id===id)){
-    const number=payload.experimentNumber;
+    const number=Number(id.slice("experimental".length));
     const entry=Object.freeze({id,number,name:"Experiment "+number+".0 · Private",private:true});
     PRIVATE_EXPERIMENTS.push(entry);selectableExperiments.push(entry);
    }
-   unlockedPrivateExperiments.set(id,payload);
+   if(pending.has(id))unlockedPrivateExperiments.set(id,pending.get(id));
   }
   refreshFoundConfigurations();
   const missing=PRIVATE_EXPERIMENTS.filter(e=>!pending.has(e.id)&&!invalid.includes(e.number+".0")).map(e=>e.number+".0");
   $("privateExperiment14Status").textContent=pending.size+" experiment(s) unlocked."+(missing.length?" Missing data: "+missing.join(", ")+".":"")+(invalid.length?" Invalid replays: "+invalid.join(", ")+".":"");
  }catch(error){
-  unlockedPrivateExperiments.clear();refreshFoundConfigurations();
+  unlockedPrivateExperiments.clear();invalidPrivateExperiments.clear();privateArchiveOpened=false;refreshFoundConfigurations();
   console.error("Private archive unlock failed:",error);
   $("privateExperiment14Status").textContent="Unable to unlock: "+(error?.name==="OperationError"?"incorrect passphrase or damaged archive.":String(error.message??error));
  }finally{field.value="";privateUnlockPending=false;updateFoundButton();}
