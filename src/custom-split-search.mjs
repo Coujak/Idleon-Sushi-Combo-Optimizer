@@ -1,7 +1,7 @@
 // Custom split optimizer: one budget per UNIQUE supply/engine boundary.
 // The base 50 profiles share the same search generator as Fast/Mid/Slow/Max.
 // Additional candidates are reproducible variations, not exhaustive enumeration.
-import {buildSplitComboCandidates} from "./combo-split-strategies.mjs";
+import {buildSplitComboCandidates} from "./combo-split-strategies.mjs?v=6";
 
 export function randomSource(seed){
  let state=(seed>>>0)||1;
