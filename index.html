@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idleon Sushi Station Lab</title><link rel="icon" type="image/png" sizes="160x160" href="assets/sushi-station-lab-logo.png?v=1"><link rel="apple-touch-icon" href="assets/sushi-station-lab-logo.png?v=1"><link rel="stylesheet" href="styles.css?v=1.50.50"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idleon Sushi Station Lab</title><link rel="icon" type="image/png" sizes="160x160" href="assets/sushi-station-lab-logo.png?v=1"><link rel="apple-touch-icon" href="assets/sushi-station-lab-logo.png?v=1"><link rel="stylesheet" href="styles.css?v=1.51.1"></head>
 <body><main class="shell"><header class="hero"><div class="hero-copy"><div class="eyebrow hero-eyebrow"><span class="eyebrow-dot"></span> IDLEON · SUSHI STATION TOOLKIT</div><h1>Sushi Station <span>Lab</span></h1><p>Your Sushi Station companion: explore your account, plan the next upgrade, study knowledge tiers, and optimize your Combo Meter.</p><div class="hero-chips"><span>✦ Account overview</span><span>↗ Combo Meter planner</span><span>◈ Upgrade & Knowledge guides</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-orbit"></div><img src="assets/sushi-station-lab-logo.png?v=1" alt=""></div></header>
 <nav class="lab-navigation" aria-label="Sushi Station sections" role="tablist">
 <button type="button" class="lab-nav-button" role="tab" data-lab-target="overview" aria-controls="lab-overview" aria-selected="true">Overview</button>
@@ -59,6 +59,8 @@
 <option value="optimizer4">Max · 1%</option>
 </select></label>
 <label class="custom-optimizer-setting hidden">Boards per split <input id="customPerSplit" type="number" min="1" max="1000" step="1" value="50"></label>
+<label class="custom-optimizer-setting hidden">Finalist boards <input id="customFinalists" type="number" min="1" max="50" step="1" value="10"></label>
+<label class="custom-optimizer-setting hidden">V6 trials per finalist <input id="customTrials" type="number" min="1" max="200000" step="1" value="5000"></label>
 <label class="custom-optimizer-setting hidden">Stop when score reaches <input id="scoreTarget" type="number" min="0" step="1" value="0" placeholder="0 = no score target"></label>
 <p class="hint custom-search-estimate custom-optimizer-setting hidden" id="customSearchEstimate">Choose a split increment and configuration budget. Larger searches may take a long time or use substantial browser memory.</p><div class="optimizer-run-actions"><button id="runSolver" class="button primary" type="button">Run optimizer</button><button id="cancelSolver" class="button secondary hidden" type="button">Cancel</button></div></div><p class="hint" id="optimizerSearchDisclaimer">Split optimizers explore new configurations on each run and remember previously evaluated boards plus the best verified result in this browser. They do not exhaustively search every board or merge order. History is local to this browser, not shared with other users.</p>
 <div class="mode-overview" id="researchHistoryPanel">
@@ -569,4 +571,4 @@
  <p id="labKnowledgeEmpty" class="hint lab-empty-state hidden">No Sushi tiers match the selected filters.</p>
  <p class="hint lab-disclaimer">Permanent tier rewards appear beneath each Sushi name. Knowledge Bonus shows the current effect with its value and the projected next-level effect, including the 2× Perfecto effect where unlocked. The original Perfecto icon marks Perfectos; undiscovered tiers show a base Lv 1 preview only. “Ready to level” means imported EXP reaches the next-level requirement, not an automatic level-up. Missing save data remains unavailable.</p>
 </section></div>
-</main><script type="module" src="src/app.js?v=1.50.66"></script></body></html>
+</main><script type="module" src="src/app.js?v=1.51.1"></script></body></html>

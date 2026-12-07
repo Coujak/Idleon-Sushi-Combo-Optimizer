@@ -23,8 +23,7 @@ function orderedContiguous(positions){
  if(!Array.isArray(positions))return [];
  const sorted=[...new Set(positions)].sort((a,b)=>a-b);
  if(sorted.length>100||sorted.length<2||
-  sorted.some((p,i)=>!Number.isInteger(p)||p<0||p>=120||
-   i>0&&p!==sorted[i-1]+1))return [];
+  sorted.some(p=>!Number.isInteger(p)||p<0||p>=120))return [];
  return sorted;
 }
 function safeSettings(maxTier,cap,chain,selectedBase){
@@ -145,6 +144,8 @@ export function buildSplitComboCandidates(positions,maxTier,cap,chainLimit=25,
  const profiles=[
   {label:"balanced",peakFactor:.56,stages:3,stageBias:"equal",reserveCurve:"linear"},
   {label:"deep",peakFactor:.72,stages:3,stageBias:"equal",reserveCurve:"linear"},
+  {label:"three-wave high reserves",peakFactor:.56,stages:3,stageBias:"equal",reserveCurve:"high"},
+  {label:"three-wave low reserves",peakFactor:.56,stages:3,stageBias:"equal",reserveCurve:"low"},
  ];
  // Draw 50 distinct preparations at each split from a broad catalogue of
  // stage counts, peak tiers, reserve curves and stage biases. Identical boards
@@ -164,7 +165,10 @@ export function buildSplitComboCandidates(positions,maxTier,cap,chainLimit=25,
    if(percentage===undefined)continue;
    const seenBoards=new Set();
    let accepted=0;
-   for(let variant=0;variant<profiles.length&&accepted<50;variant++){
+   for(let index=0;index<profiles.length&&accepted<50;index++){
+    // Spread the first 50 across the entire catalogue instead of only
+    // sampling adjacent peak-factor profiles. Keep the four anchors first.
+    const variant=index<4?index:4+((index-4)*73)%(profiles.length-4);
     const candidate=makeSplit(sorted,maxTier,cap,chainLimit,
      selectedBase,protectHighest,percentage,variant%2,profiles[variant]);
     if(!candidate)continue;

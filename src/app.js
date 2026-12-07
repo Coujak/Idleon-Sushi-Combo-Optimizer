@@ -1,3 +1,5 @@
+import {createV6Search,screenV6Candidate,v6Budget} from "./v6-search.mjs?v=1";
+import {randomSource,mutateCandidate} from "./custom-split-search.mjs?v=6";
 import {simulateMerge,validateComboReplay,searchStaircaseCombos} from "./optimizer-core.mjs?v=1.9.9";
 import {searchTacticalCombos} from "./tactical-search.mjs?v=1.9.9";
 import {createReplayController} from "./replay-controller.mjs?v=1.7.4";
@@ -5,16 +7,16 @@ import {replayMotionTiming} from "./merge-motion.mjs?v=1.15.6";
 import {replayFlightGeometry} from "./replay-flight-geometry.mjs?v=1.18.8";
 import {buildReplayGuide,nextWindReplayStep} from "./replay-guide.mjs?v=1.18.7";
 import {buildCandidates} from "./preparation-core.mjs?v=1.9.9";
-import {getModeCandidates} from "./optimizer-modes.mjs?v=1.18.6";
-import {comboSplitPercentages} from "./combo-split-strategies.mjs?v=1.18.0";
+import {getModeCandidates} from "./optimizer-modes.mjs?v=6";
+import {comboSplitPercentages} from "./combo-split-strategies.mjs?v=6";
 import {FOUND_CONFIGURATIONS,buildFoundConfiguration} from "./found-configurations.mjs?v=1.18.0";
 import {searchLookaheadCombos} from "./lookahead-search.mjs?v=1.9.9";
 import {throwIfCancelled,yieldToUI} from "./optimizer-run.mjs?v=1.8.1";
-import {scanSplitDirectionsInParallel} from "./split-search-parallel.mjs?v=1.18.4";
+import {scanSplitDirectionsInParallel} from "./split-search-parallel.mjs?v=6";
 import {currentRunScore,reachedCurrentRunGoal,betterRunCandidate,selectDisplayedSearchResult} from "./research-score-display.mjs?v=1.19.4";
 import {buildNovelSplitCandidates} from "./split-research-round.mjs?v=1.18.6";
 import {researchContext,loadResearchHistory,rememberEvaluatedBoards,rememberBestCandidate,
- resetResearchHistory,exportResearchData,importResearchData} from "./research-memory.mjs?v=1.18.6";
+ resetResearchHistory,exportResearchData,importResearchData} from "./research-memory.mjs?v=6";
 import {comparePreparedBoard} from "./combo-qol.mjs?v=1.18.6";
 import {renderComboReport,decoratePreparedCell} from "./combo-qol-ui.mjs?v=1.18.8";
 import {searchCombos} from "./merge-search.mjs?v=1.9.9";
@@ -482,7 +484,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   const cap=clampWindTier($("windCap").value,maxTier);
   $("windCap").value=String(cap);
   syncWindTierLimit();
-  const chain=Math.min(25,Math.max(0,Number($("chainLimit").value)||0));
+  const chain=Math.floor(Math.min(25,Math.max(0,Number($("chainLimit").value)||0)));
   const slots=imported.slots.slice(0,BOARD_CELLS);
   const positions=slots.map((v,i)=>v>=0?i:-1).filter(i=>i>=0);
   if(positions.length<2){$("solverNote").textContent="At least two unlocked slots are required.";$("solverSteps").replaceChildren();return;}
@@ -515,7 +517,32 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   const arrangements=custom?[{name:"Current positions",slots}]:
    layoutOptions(slots,{movementMittens});
   const perSplit=Number($("customPerSplit").value);
-  const customSettings={splitMode:$("customSplitMode").value,perSplit};
+  const customSettings={splitMode:$("customSplitMode").value,perSplit,
+   finalists:Number($("customFinalists").value),trials:Number($("customTrials").value)};
+  if(!foundInfo&&customOptimizer&&(!Number.isSafeInteger(customSettings.finalists)||customSettings.finalists<1||
+   customSettings.finalists>50||!Number.isSafeInteger(customSettings.trials)||customSettings.trials<1||
+   customSettings.trials>200000))throw Error("Choose 1–50 finalists and 1–200,000 V6 trials per finalist.");
+  const budgetV6=v6Budget(optimizerMode,customSettings);
+  const v6Settings={cap,chain,maxTier,movementMittens,screen:budgetV6.screen,
+   timeout:Math.max(.1,Number($("comboTimeout").value)||5.5),
+   mergeTime:Math.max(.1,Number($("mergeTime").value)||1.5),
+   relocationTime:Math.max(.1,Number($("relocationTime").value)||.6)};
+  if(!foundInfo&&v6Settings.mergeTime>=v6Settings.timeout)
+   throw Error("Manual merge time must be shorter than the combo timeout.");
+  const shortlist=new Map();
+  const boardKeys=new Set();
+  function collectFinalist(candidate){
+   if(!candidate?.search)return;
+   const key=candidate.board.join(",");
+   boardKeys.add(key);
+   const bucket=(candidate.researchContext??"current")+"|"+(candidate.splitPercent??"simple");
+   const entries=shortlist.get(bucket)??[];
+   if(!entries.some(x=>x.board.join(",")===key)){
+    entries.push(candidate);entries.sort((a,b)=>b.search.score-a.search.score||a.search.remaining-b.search.remaining);
+    if(entries.length>3)entries.length=3;
+    shortlist.set(bucket,entries);
+   }
+  }
   if(!custom&&optimizerMode==="optimizer5"&&(!Number.isSafeInteger(perSplit)||perSplit<1||perSplit>1000))
    throw Error("Choose 1–1,000 configurations per unique split.");
   const dualSplit=!custom&&!foundInfo&&["optimizer1","optimizer2","optimizer3","optimizer4","optimizer5"].includes(optimizerMode);
@@ -528,13 +555,13 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     let prepared;
     if(dualSplit){
       const context=researchContext({maxTier,cap,chain,selectedBase,
-       protectHighest:protectTier64,slots:layout.slots});
+       protectHighest:protectTier64,slots:layout.slots,execution:v6Settings});
       const history=await loadResearchHistory(context);
       researchState.contexts.set(context,history);
       researchState.checkedBefore+=history.seen.size;
       if(!history.persistent)researchState.persistent=false;
       // Older or corrupted results must never become the new baseline.
-      if(history.best?.search?.moves&&history.best?.board){
+      if(history.best?.search?.moves&&history.best?.board&&verifyImportedResearchBest(context,history.best)){
         try{
           const verified=validateComboReplay(history.best.board,
            history.best.search.moves,cap,chain,layout.slots,maxTier);
@@ -667,15 +694,11 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   if(custom){
     const board=getCustomBoard().slice();
     if(board.filter(v=>v>0).length<2)throw Error("Place at least two sushi on the custom board.");
-    const greedy=searchCombos(board,cap,chain,4,board.filter(v=>v>0).length-1,mode,maxTier);
-    await yieldToUI(signal);
-    const beam=beamSearchCombos(board,cap,chain,board.filter(v=>v>0).length-1,greedy,maxTier);
-    await yieldToUI(signal);
-    let search=searchStaircaseCombos(board,cap,chain,slots,beam,{maximumTier:maxTier});
-    await yieldToUI(signal);
-    search=searchTacticalCombos(board,cap,chain,slots,search,{depth:14,width:12,branchLimit:16,maximumTier:maxTier});
-    await yieldToUI(signal);
-    solution={board,slots,layoutName:"Current positions",base:"custom",shape:"user-defined",name:"Custom board",search,testedCandidates:1};
+    const protectedPosition=protectTier64?board.findIndex(t=>t===Math.max(64,maxTier)):null;
+    const candidate={board,slots,layoutName:"Current positions",base:"custom",shape:"user-defined",name:"Custom board",
+     strategySections:{protectedPosition:protectedPosition>=0&&protectedPosition!==null?protectedPosition:null}};
+    solution={...screenV6Candidate(candidate,v6Settings,budgetV6.screen),testedCandidates:1};
+    collectFinalist(solution);
     updateLiveScore();
     progress(1);
   }else{
@@ -684,7 +707,8 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     try{
     if(dualSplit&&typeof Worker!=="undefined"&&total>0){
       await scanSplitDirectionsInParallel(candidates,
-       {cap,chain,mode,maxTier},signal,async({direction,processed,splitPercent,improved,checked})=>{
+       {cap,chain,mode,maxTier,v6:v6Settings},signal,async({direction,processed,splitPercent,improved,checked,finalists})=>{
+        for(const candidate of finalists)collectFinalist(candidate);
         // Only report work as checked after a Worker completes its batch.
         if(improved)await persistWinner(improved);
         if(checked?.length)await rememberEvaluatedBoards(checked);
@@ -719,8 +743,14 @@ async function showSolver(signal,foundId=null,savedOnly=false){
       for(let i=0;i<candidates.length;i++){
         throwIfCancelled(signal);
         const candidate=candidates[i];
-        const greedy=candidate.privateSearch??searchCombos(candidate.board,cap,chain,4,positions.length-1,mode,maxTier);
-        const search=candidate.privateSearch??searchStaircaseCombos(candidate.board,cap,chain,candidate.slots,greedy,{maximumTier:maxTier});
+        let search;
+        if(!foundInfo){
+         const evaluated=screenV6Candidate(candidate,v6Settings,budgetV6.screen);
+         search=evaluated.search;collectFinalist(evaluated);
+        }else{
+         const greedy=searchCombos(candidate.board,cap,chain,4,positions.length-1,mode,maxTier);
+         search=searchStaircaseCombos(candidate.board,cap,chain,candidate.slots,greedy,{maximumTier:maxTier});
+        }
         if(!solution||search.score>solution.search.score||(search.score===solution.search.score&&search.remaining<solution.search.remaining)){
           solution={...candidate,search};
           overallWinner=solution;
@@ -767,7 +797,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     // Never mutate the saved candidate's search object during refinement.
     solution={...selected,search:{...selected.search},
      testedCandidates:dualSplit?evaluatedCount:candidates.length};
-    if(!winningIsFromCache&&!activeSearch?.keepBestRequested){
+    if(foundInfo&&!winningIsFromCache&&!activeSearch?.keepBestRequested){
      try{
       $("optimizerProgressText").textContent="Refining the best preparation…";
       await yieldToUI(signal);
@@ -799,6 +829,94 @@ async function showSolver(signal,foundId=null,savedOnly=false){
      // Refinement updates history only when this run breaks the record.
      if(betterRunCandidate(solution,overallWinner))overallWinner=solution;
     }
+  }
+  // All active strategies now share full-sequence optimization. Historical
+  // showcase boards retain their existing playback path and are never seeds.
+  if(!foundInfo&&!savedOnly&&!signal.aborted){
+   if(solution)collectFinalist(solution);
+   if(previousRecord)collectFinalist(previousRecord);
+   const ranked=[...shortlist.values()].flat().sort((a,b)=>b.search.score-a.search.score||a.search.remaining-b.search.remaining);
+   const finalists=[],used=new Set(),ratios=new Set();
+   const add=c=>{if(!c||finalists.length>=budgetV6.finalists)return;
+    const key=c.board.join(",");if(used.has(key))return;
+    used.add(key);finalists.push(c);ratios.add(c.splitPercent);};
+   // Reserve half the finalist places for top scores and half for different splits.
+   ranked.slice(0,Math.ceil(budgetV6.finalists/2)).forEach(add);
+   for(const c of ranked)if(!ratios.has(c.splitPercent))add(c);
+   for(const c of ranked)add(c);
+   const refined=[];
+   let trialDone=0;
+   const mutationCount=dualSplit?budgetV6.mutations:0;
+   const mutationTrials=Math.max(1,Math.min(200,Math.ceil(budgetV6.trials/10)));
+   const trialTotal=finalists.length*budgetV6.trials+mutationCount*mutationTrials;
+   $("optimizerDualProgress").classList.add("hidden");
+   $("optimizerSingleProgress").classList.remove("hidden");
+   $("optimizerProgressBar").max=Math.max(1,trialTotal);
+   $("optimizerProgressBar").value=0;
+   const updateTrialProgress=(label)=>{
+    $("optimizerProgressBar").value=trialDone;
+    $("optimizerProgressText").textContent="V6 · "+label+" · "+formatCompactNumber(trialDone)+" / "+formatCompactNumber(trialTotal)+" sequence trials";
+   };
+   const acceptV6=async(candidate,search)=>{
+    const result={...candidate,search,testedCandidates:dualSplit?evaluatedCount:1};
+    if(dualSplit){
+     if(betterRunCandidate(result,currentRunSolution)){
+      currentRunSolution=result;solution=result;runBest=search.score;
+      await persistWinner(result);
+     }
+     if(betterRunCandidate(result,overallWinner))overallWinner=result;
+    }else if(betterRunCandidate(result,solution))solution=result;
+    updateLiveScore();
+    if(reachedCurrentRunGoal(goal,dualSplit?runBest:solution?.search?.score)&&!signal.aborted)requestKeepBest();
+    return result;
+   };
+   const refine=async(candidate,count,label,seed)=>{
+    const engine=createV6Search(candidate.board,candidate.slots,{...v6Settings,
+     protectedPosition:candidate.strategySections?.protectedPosition??null},candidate.search,seed);
+    let bestScore=candidate.search?.score??-1;
+    let last=null;
+    for(let done=0;done<count;){
+     throwIfCancelled(signal);
+     const batch=Math.min(8,count-done);
+     const search=engine.step(batch);
+     done+=batch;trialDone+=batch;
+     if(search.score>bestScore||(!last&&done===count)){
+      last=await acceptV6(candidate,search);bestScore=search.score;
+     }
+     updateTrialProgress(label);
+     await yieldToUI(signal);
+    }
+    return {...candidate,search:engine.best};
+   };
+   try{
+    for(let i=0;i<finalists.length;i++){
+     const result=await refine(finalists[i],budgetV6.trials,"Refining board "+(i+1)+" / "+finalists.length,((i+1)*7919+researchState.checkedBefore)>>>0);
+     refined.push(result);
+    }
+    const random=randomSource((researchState.checkedBefore+trialDone+18917)>>>0);
+    for(let i=0;i<mutationCount&&refined.length;i++){
+     throwIfCancelled(signal);
+     refined.sort((a,b)=>b.search.score-a.search.score);
+     const parent=refined[i%Math.min(refined.length,Math.max(1,budgetV6.finalists))];
+     if(!Number.isInteger(parent.supplyCount))continue;
+     const positions=parent.slots.map((v,p)=>v>=0?p:-1).filter(p=>p>=0);
+     const board=mutateCandidate(parent,positions,selectedBase,maxTier,random);
+     const key=board.join(",");
+     if(boardKeys.has(key)||researchState.contexts.get(parent.researchContext)?.seen.has(key))continue;
+     boardKeys.add(key);
+     const candidate={...parent,board,search:null,name:"V6 · refined "+parent.splitPercent+"/"+(100-parent.splitPercent),variant:"V6 board mutation"};
+     const result=await refine(candidate,mutationTrials,"Refining tier distributions",((i+1)*104729)>>>0);
+     refined.push(result);
+     if(parent.researchContext){
+      await rememberEvaluatedBoards([{context:parent.researchContext,key}]);evaluatedCount++;
+     }
+    }
+   }catch(error){
+    if(!(error?.name==="AbortError"&&activeSearch?.keepBestRequested))throw error;
+   }
+   if(dualSplit&&currentRunSolution){solution={...currentRunSolution,testedCandidates:evaluatedCount};showCurrentRun=true;}
+   if(!signal.aborted){$("optimizerProgressBar").max=Math.max(1,trialDone);$("optimizerProgressBar").value=trialDone;}
+   statsUpdate();
   }
   if(signal.aborted&&!activeSearch?.keepBestRequested)throwIfCancelled(signal);
   if(!solution||!solution.search)throw Error("No valid preparations for these tier settings.");
@@ -832,7 +950,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   setComboScoreBubble(false,result.score);
   $("solverMoves").textContent=verified.merges;
   $("solverRepositions").textContent=verified.repositions;
-  $("solverNote").textContent=(custom?"Custom board · staircase recycling, greedy, beam, and tactical reposition searches tested. ":
+  $("solverNote").textContent=(custom?"Custom board · V6 full-sequence refinement. ":
    solution.testedCandidates===0?"Loaded previously verified best configuration. ":
    "Best of "+solution.testedCandidates+" new preparations (base Tier "+solution.base+", "+solution.shape+"). ")+result.remaining+" occupied sushi remain. Heat model: "+mode+". Scores remain estimates, not a guaranteed maximum.";
   if(activeSearch?.keepBestRequested&&dualSplit)
@@ -1063,16 +1181,19 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   let selected=0;
   const stepButtons=[];
   let flightTimer=null,flightAnimation=null,flightGhost=null,flightEpoch=0;
+  const windTimers=new Set();
   const prefersReducedMotion=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function cancelFlight(){
     flightEpoch++;
+    for(const timer of windTimers)window.clearTimeout(timer);
+    windTimers.clear();
     if(flightTimer!==null){window.clearTimeout(flightTimer);flightTimer=null;}
     if(flightAnimation){flightAnimation.cancel();flightAnimation=null;}
     if(flightGhost){flightGhost.remove();flightGhost=null;}
   }
-  function drawFrame(board,move,{resolved=false,timing=null}={}){
+  function drawFrame(board,move,{resolved=false,landed=false,animate=true,timing=null,preview=(!move||resolved),handoff=false}={}){
     const changes=new Map(),windOrder=new Map();
-    const nextMove=(!move||resolved)&&previewCheck.checked?
+    const nextMove=preview&&previewCheck.checked?
       result.moves[selected]:null;
     if(move){
       changes.set(move.src,"source");
@@ -1087,16 +1208,28 @@ async function showSolver(signal,foundId=null,savedOnly=false){
         }
       }
     }
-    boardGrid.replaceChildren();
+    // Preserve the actual tile elements between steps. CSS can now interpolate
+    // their focus state instead of replacing the entire board at every phase.
+    boardGrid.style.setProperty("--merge-focus-duration",
+      (prefersReducedMotion()?0:180/Number(speedSelect.value))+"ms");
     for(let i=0;i<BOARD_CELLS;i++){
       const type=recommendedSlots[i]??-1,tier=board[i]??0;
-      const tile=document.createElement("div");
-      tile.className="tile"+(type>=0?" slot-"+type:" locked")+(tier<1?" empty":"");
+      let tile=boardGrid.children[i];
+      if(!tile){tile=document.createElement("div");boardGrid.append(tile);}
+      const tierChanged=tile.dataset.replayTier!==String(tier);
+      const missing=!tierChanged&&tile.classList.contains("sushi-art-missing");
+      tile.className="tile"+(type>=0?" slot-"+type:" locked")+(tier<1?" empty":"")+
+        (missing?" sushi-art-missing":"");
+      if(tierChanged){
+        tile.replaceChildren();
+        tile.dataset.replayTier=String(tier);
+        if(type>=0&&tier>0)addSushiVisual(tile,tier);
+      }
       if(move&&type>=0){
         const change=changes.get(i);
         if(change){
           tile.classList.add("focus-tile","merge-"+change);
-          if(change==="wind"){
+          if(change==="wind"&&animate&&!prefersReducedMotion()){
             tile.classList.add("wind-active");
             tile.style.setProperty("--wind-delay",
               (windOrder.get(i)*(timing?.windStaggerMs??65))+"ms");
@@ -1104,24 +1237,22 @@ async function showSolver(signal,foundId=null,savedOnly=false){
           }
         }else tile.classList.add("dim-tile");
       }
-      if(type>=0&&tier>0)addSushiVisual(tile,tier);
+      if(handoff&&type>=0&&nextMove&&i!==nextMove.src&&i!==nextMove.dst)tile.classList.add("dim-tile");
       if(type>=0&&nextMove&&(i===nextMove.src||i===nextMove.dst)){
         const isFrom=i===nextMove.src;
         tile.classList.remove("dim-tile");
         tile.classList.add("focus-tile",isFrom?"merge-next-from":"merge-next-to");
-        const marker=document.createElement("span");
-        marker.className="merge-next-marker";
+        let marker=tile.querySelector(".merge-next-marker");
+        if(!marker){marker=document.createElement("span");marker.className="merge-next-marker";tile.append(marker);}
         marker.textContent=isFrom?"FROM":"TO";
         marker.setAttribute("aria-hidden","true");
-        tile.append(marker);
       }
-      if(resolved&&move&&i===move.dst&&type>=0&&!prefersReducedMotion())
+      if((resolved||landed)&&animate&&move&&i===move.dst&&type>=0&&!prefersReducedMotion())
         tile.classList.add("merge-landed");
       tile.title="Position "+(i+1)+" · "+(SLOT_NAMES[type]??"Locked")+
         (tier?" · Tier "+tier:" · Empty")+
         (changes.has(i)?" · "+changes.get(i):"")+
         (nextMove&&i===nextMove.src?" · Next source":nextMove&&i===nextMove.dst?" · Next destination":"");
-      boardGrid.append(tile);
     }
   }
   function completedScore(move){
@@ -1129,17 +1260,90 @@ async function showSolver(signal,foundId=null,savedOnly=false){
       (move?(move.kind==="move"?" · Reposition · +0":" · This merge: +"+move.score):
        " · Ready to begin");
   }
+  // Invalidate pending hits on navigation, resize, or playback option changes.
   function finishFlight(){
-    if(flightTimer===null)return;
-    window.clearTimeout(flightTimer);flightTimer=null;
-    if(flightAnimation){flightAnimation.cancel();flightAnimation=null;}
-    if(flightGhost){flightGhost.remove();flightGhost=null;}
+    if(flightTimer===null&&!windTimers.size)return;
+    cancelFlight();
     const move=result.moves[selected-1];
     if(!move)return;
-    const timing=replayMotionTiming(move,Number(speedSelect.value),
-      {reducedMotion:prefersReducedMotion()});
-    drawFrame(move.board,move,{resolved:true,timing});
+    drawFrame(move.board,move,{resolved:true,animate:false});
     completedScore(move);
+  }
+  // Use the existing settle interval for a neutral frame and a soft preview.
+  // Keep the current board and artwork in place throughout the handoff.
+  function settleFlight(move,timing){
+    cancelFlight();
+    completedScore(move);
+    if(prefersReducedMotion()||!previewCheck.checked||!result.moves[selected]){
+      drawFrame(move.board,move,{resolved:true,animate:false});
+      return;
+    }
+    const epoch=flightEpoch;
+    drawFrame(move.board,null,{animate:false,preview:false});
+    const neutralMs=Math.round(timing.settleMs*.42);
+    flightTimer=window.setTimeout(()=>{
+      if(epoch!==flightEpoch)return;
+      flightTimer=null;
+      drawFrame(move.board,null,{animate:false,preview:true,handoff:true});
+    },neutralMs);
+  }
+  function landFlight(before,move,timing){
+    cancelFlight();
+    const wind=(move.events??[]).filter(event=>event.kind==="wind");
+    if(!wind.length||prefersReducedMotion()){
+      drawFrame(move.board,move,{resolved:true,timing,preview:false});
+      completedScore(move);
+      if(prefersReducedMotion()){drawFrame(move.board,move,{resolved:true,animate:false});return;}
+      const epoch=flightEpoch;
+      flightTimer=window.setTimeout(()=>{
+        if(epoch===flightEpoch)settleFlight(move,timing);
+      },Math.round(420/Number(speedSelect.value)));
+      return;
+    }
+    // Keep the old tier and artwork until the Wind wave reaches each tile.
+    const landedBoard=before.slice();
+    landedBoard[move.src]=move.board[move.src];
+    landedBoard[move.dst]=move.board[move.dst];
+    drawFrame(landedBoard,move,{landed:true,timing});
+    let earned=landedBoard[move.dst];
+    const base=cumulative[selected-1],epoch=flightEpoch;
+    const scoreWind=(count)=>{scoreLine.textContent=
+      "Combo Meter: "+formatCompactNumber(base+earned)+" points · Wind "+count+" / "+wind.length;};
+    scoreWind(0);
+    function hit(event,index){
+      if(epoch!==flightEpoch)return;
+      const tile=boardGrid.children[event.at];
+      if(!tile)return;
+      const oldTier=landedBoard[event.at];
+      landedBoard[event.at]=event.tier;
+      tile.replaceChildren();
+      tile.dataset.replayTier=String(event.tier);
+      tile.classList.remove("sushi-art-missing");
+      addSushiVisual(tile,event.tier);
+      const art=tile.querySelector(".sushi-art");
+      if(art)art.loading="eager";
+      tile.classList.remove("dim-tile","empty");
+      tile.classList.add("focus-tile","merge-wind","wind-active","wind-tier-upgrade");
+      tile.style.setProperty("--wind-delay","0ms");
+      tile.style.setProperty("--wind-duration",timing.windTileMs+"ms");
+      tile.style.setProperty("--wind-tier-duration",Math.min(timing.windTileMs,260/Number(speedSelect.value))+"ms");
+      tile.title="Position "+(event.at+1)+" · "+(SLOT_NAMES[recommendedSlots[event.at]]??"Locked")+
+        " · Tier "+oldTier+" → "+event.tier+" · Wind";
+      earned+=event.tier;
+      scoreWind(index+1);
+    }
+    wind.forEach((event,index)=>{
+      if(index===0){hit(event,index);return;}
+      const timer=window.setTimeout(()=>{
+        windTimers.delete(timer);
+        hit(event,index);
+      },Math.round(index*timing.windStaggerMs));
+      windTimers.add(timer);
+    });
+    // Autoplay timing includes the entire staggered cascade and settle time.
+    flightTimer=window.setTimeout(()=>{
+      if(epoch===flightEpoch)settleFlight(move,timing);
+    },Math.ceil(timing.windMs));
   }
   function displayStep(step){
     cancelFlight();
@@ -1164,7 +1368,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
       const canAnimate=timing.travelMs>0&&move.src!==move.dst&&
         recommendedSlots[move.src]>=0&&recommendedSlots[move.dst]>=0&&before[move.src]>0;
       if(!canAnimate){
-        drawFrame(move.board,move,{resolved:true,timing});
+        drawFrame(move.board,move,{resolved:true,animate:false,timing});
         completedScore(move);
       }else{
         // Leave the pre-action board in place until the animated source lands.
@@ -1177,6 +1381,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
           sourceRect,destRect,gridRect,boardGrid.clientLeft,boardGrid.clientTop);
         flightGhost=sourceTile.cloneNode(true);
         flightGhost.classList.remove("focus-tile","merge-source","dim-tile","wind-active");
+        flightGhost.querySelector(".merge-next-marker")?.remove();
         flightGhost.classList.add("merge-flying-sushi");
         flightGhost.removeAttribute("title");
         flightGhost.setAttribute("aria-hidden","true");
@@ -1201,7 +1406,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
           "position "+(move.src+1)+" → "+(move.dst+1)+
           (move.kind==="move"?" · Relocating":" · Merging");
         flightTimer=window.setTimeout(()=>{
-          if(epoch===flightEpoch)finishFlight();
+          if(epoch===flightEpoch)landFlight(before,move,timing);
         },timing.travelMs);
       }
     }
@@ -1293,7 +1498,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     const frame=move?.board??solution.board;
     const frameTiming=move?replayMotionTiming(move,Number(speedSelect.value),
       {reducedMotion:true}):null;
-    drawFrame(frame,move,{resolved:Boolean(move),timing:frameTiming});
+    drawFrame(frame,move,{resolved:Boolean(move),animate:false,timing:frameTiming});
     completedScore(move);
   });
   layout.addEventListener("pointerdown",event=>{
@@ -1397,7 +1602,7 @@ function updateOptimizerModeHint(){
  $("optimizerModeBenchmark").textContent=info.benchmark===null?
   (info.kind==="split"?"Search at your settings":info.id==="adaptive"?"Simulated at your settings":preview?"Future-tier preview":"Flexible setups"):
   (preview?"Historical T64 benchmark: ":"")+formatCompactNumber(info.benchmark)+" simulated pts";
- $("optimizerModeHint").textContent=info.summary+(preview?
+ $("optimizerModeHint").textContent=info.summary+" · Shared V6 sequence search."+(preview?
   " Above-T64 tiers have not been confirmed in this save. Historical experiment benchmarks remain T64/T58 only.":"");
  const isCustom=info.id==="optimizer5";
  // Custom controls use the same main settings grid as every other mode.
@@ -1410,7 +1615,7 @@ function updateOptimizerModeHint(){
   ...comboSplitPercentages(resolution,"engine")]);
  $("customSearchEstimate").textContent=budget?
   ratios.size+" unique splits × "+budget+" distinct configurations = up to "+
-  formatCompactNumber(ratios.size*budget)+" preparations per slot arrangement. Actual counts can be lower where the search cannot generate enough unique boards.":
+  formatCompactNumber(ratios.size*budget)+" preparations per slot arrangement · "+$("customFinalists").value+" finalists × "+$("customTrials").value+" V6 trials. Actual counts may be lower for duplicate layouts.":
   "Enter a whole number between 1 and 1,000.";
  for(const row of $("modeComparisonRows").rows)row.classList.toggle("is-selected",row.dataset.mode===info.id);
 }
@@ -1418,6 +1623,8 @@ initModePicker();
 $("optimizerMode").addEventListener("change",updateOptimizerModeHint);
 $("customSplitMode").addEventListener("change",updateOptimizerModeHint);
 $("customPerSplit").addEventListener("input",updateOptimizerModeHint);
+$("customFinalists").addEventListener("input",updateOptimizerModeHint);
+$("customTrials").addEventListener("input",updateOptimizerModeHint);
 const updateFoundButton=()=>{
  $("runFoundConfiguration").disabled=!$("foundConfiguration").value||Boolean(activeSearch);
 };
@@ -1456,7 +1663,7 @@ $("stopKeepBest").addEventListener("click",requestKeepBest);
 // Research history never includes the imported Idleon account JSON.
 function verifyImportedResearchBest(context,candidate){
  try{
-  const [version,maxTier,cap,chain,base,protectedTop,slots]=JSON.parse(context);
+  const [version,maxTier,cap,chain,base,protectedTop,slots,execution]=JSON.parse(context);
   if(!Array.isArray(slots)||slots.length!==BOARD_CELLS||
    !Array.isArray(candidate.board)||candidate.board.length!==BOARD_CELLS||
    !Array.isArray(candidate.slots)||candidate.slots.length!==BOARD_CELLS||
@@ -1469,6 +1676,15 @@ function verifyImportedResearchBest(context,candidate){
    !Number.isSafeInteger(candidate.search?.score))return false;
   const verified=validateComboReplay(candidate.board,candidate.search.moves,
    cap,chain,slots,maxTier);
+  if(version==="combo-search-v6"){
+   if(!Array.isArray(execution)||execution.length!==4)return false;
+   const [movement,timeout,mergeTime,relocationTime]=execution;
+   const anchor=candidate.strategySections?.protectedPosition;
+   if(protectedTop&&(anchor==null||candidate.board[anchor]!==Math.max(64,maxTier)))return false;
+   if(!movement&&verified.repositions)return false;
+   if(!validateTiming(candidate.search.moves,timeout,mergeTime,relocationTime).valid)return false;
+   if(candidate.search.moves.some(m=>slots[m.src]<0||slots[m.dst]<0||m.src===anchor||m.dst===anchor||m.events?.some(e=>slots[e.at]<0||e.at===anchor)))return false;
+  }
   return verified.score===candidate.search.score&&
    verified.board.every((tier,i)=>tier===candidate.search.board[i]);
  }catch{return false;}

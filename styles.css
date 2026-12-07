@@ -4943,3 +4943,68 @@ details summary{cursor:pointer;font-size:12px;font-weight:700;color:#9eb7c9}
  background:#152e31;color:#b5d8cc;font-size:12px;line-height:1.55;
 }
 .lab-navigation-hint:before{content:"🔒";font-size:13px;}
+
+
+/* Wind replay: the old artwork and tier remain visible until the hit. */
+.merge-layout .merge-board .tile.wind-tier-upgrade .tier {
+  animation:wind-tier-reveal var(--wind-tier-duration,260ms) cubic-bezier(.2,.75,.3,1) both;
+  transform-origin:center;
+}
+.merge-layout .merge-board .tile.wind-tier-upgrade .sushi-art {
+  animation:wind-art-reveal var(--wind-tier-duration,260ms) ease-out both;
+}
+@keyframes wind-tier-reveal {
+  0% {opacity:.55;transform:scale(.8)}
+  45% {opacity:1;transform:scale(1.23);color:#f0c6ff}
+  100% {opacity:1;transform:scale(1)}
+}
+@keyframes wind-art-reveal {
+  0% {opacity:.48;transform:scale(.94)}
+  100% {opacity:1;transform:scale(1)}
+}
+@media(prefers-reduced-motion:reduce){
+  .merge-layout .merge-board .tile.wind-tier-upgrade .tier,
+  .merge-layout .merge-board .tile.wind-tier-upgrade .sushi-art {animation:none}
+}
+
+
+/* Continuous replay handoff: the same plate elements survive each phase. */
+.merge-layout .merge-board > .tile:not(.merge-flying-sushi){
+  outline:2px solid transparent;outline-offset:-2px;
+  transition:opacity var(--merge-focus-duration,180ms) ease,
+    filter var(--merge-focus-duration,180ms) ease,
+    outline-color var(--merge-focus-duration,180ms) ease,
+    box-shadow var(--merge-focus-duration,180ms) ease;
+}
+.merge-layout .merge-board > .tile.dim-tile,
+.merge-layout .merge-board > .tile.dim-tile:hover{
+  transition:opacity var(--merge-focus-duration,180ms) ease,
+    filter var(--merge-focus-duration,180ms) ease,
+    outline-color var(--merge-focus-duration,180ms) ease,
+    box-shadow var(--merge-focus-duration,180ms) ease;
+}
+.merge-layout .merge-board > .tile.focus-tile.merge-next-from{
+  outline:2px solid #7ecaff;
+  box-shadow:0 0 0 1px #7ecaff88,0 0 15px #56b6ff55;
+}
+.merge-layout .merge-board > .tile.focus-tile.merge-next-to{
+  outline:2px solid #98ffba;
+  box-shadow:0 0 0 1px #98ffba88,0 0 15px #76ebad55;
+}
+.merge-layout .merge-board .merge-next-marker{
+  opacity:0;
+  transition:opacity var(--merge-focus-duration,180ms) ease;
+}
+.merge-layout .merge-board .merge-next-from .merge-next-marker,
+.merge-layout .merge-board .merge-next-to .merge-next-marker{
+  opacity:1;
+  animation:merge-preview-reveal var(--merge-focus-duration,180ms) ease both;
+}
+@keyframes merge-preview-reveal{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  .merge-layout .merge-board > .tile,
+  .merge-layout .merge-board > .tile.dim-tile,
+  .merge-layout .merge-board > .tile.dim-tile:hover,
+  .merge-layout .merge-board .merge-next-marker{transition:none}
+  .merge-layout .merge-board .merge-next-marker{animation:none!important}
+}
