@@ -5006,3 +5006,26 @@ details summary{cursor:pointer;font-size:12px;font-weight:700;color:#9eb7c9}
 .google-device-approval>a{color:#9bdeec;font-weight:700;text-decoration:underline}
 .google-device-approval #googleIdleonDeviceWait{color:#e1d7ae}
 @media(max-width:680px){.google-device-setup{grid-template-columns:1fr}}
+
+
+/* Wind replay: the old artwork and tier remain visible until the hit. */
+.merge-layout .merge-board .tile.wind-tier-upgrade .tier {
+  animation:wind-tier-reveal var(--wind-tier-duration,260ms) cubic-bezier(.2,.75,.3,1) both;
+  transform-origin:center;
+}
+.merge-layout .merge-board .tile.wind-tier-upgrade .sushi-art {
+  animation:wind-art-reveal var(--wind-tier-duration,260ms) ease-out both;
+}
+@keyframes wind-tier-reveal {
+  0% {opacity:.55;transform:scale(.8)}
+  45% {opacity:1;transform:scale(1.23);color:#f0c6ff}
+  100% {opacity:1;transform:scale(1)}
+}
+@keyframes wind-art-reveal {
+  0% {opacity:.48;transform:scale(.94)}
+  100% {opacity:1;transform:scale(1)}
+}
+@media(prefers-reduced-motion:reduce){
+  .merge-layout .merge-board .tile.wind-tier-upgrade .tier,
+  .merge-layout .merge-board .tile.wind-tier-upgrade .sushi-art {animation:none}
+}
