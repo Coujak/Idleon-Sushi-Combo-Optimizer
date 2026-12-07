@@ -1,6 +1,6 @@
 // Browser-only decryption for the locally encrypted Experiment 14 checkpoint.
 // NEVER commit a passphrase or an unencrypted board to this repository.
-import {simulateMerge} from "./optimizer-core.mjs?v=1.9.9";
+import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs?v=1.9.9";
 
 const bytesFromHex=(value,length)=>{
  if(typeof value!=="string"||value.length!==length*2||!/^[0-9a-f]+$/i.test(value))
@@ -30,13 +30,14 @@ export async function unlockPrivateExperiment14(envelope,password){
  const payload=JSON.parse(new TextDecoder().decode(decrypted));
  // Verify using the same physical 100-cell preparation as the search.
  if(!buildPrivateExperiment14Candidate(payload,
-   Array.from({length:100},(_,i)=>i)))
+   Array.from({length:100},(_,i)=>i),payload.experimentNumber??14))
   throw Error("Encrypted experiment is invalid.");
  return payload;
 }
 
 export function buildPrivateExperiment14Candidate(payload,positions,experimentNumber=14){
- if(![14,15,16,17].includes(experimentNumber))return null;
+ if(!Number.isSafeInteger(experimentNumber)||experimentNumber<14||
+  (payload?.experimentNumber!==undefined&&payload.experimentNumber!==experimentNumber))return null;
  if(payload?.version!==1||typeof payload.split!=="string"||
   payload.split.split("/").length!==2||
   !Number.isSafeInteger(payload.score)||payload.score<1||
@@ -53,13 +54,15 @@ export function buildPrivateExperiment14Candidate(payload,positions,experimentNu
  const start=Array(120).fill(0);
  payload.board.forEach((tier,i)=>{start[positions[i]]=tier;});
  let board=start,score=0;
+ const slots=Array(120).fill(-1);for(const position of positions)slots[position]=0;
  const moves=[];
  for(const action of payload.actions){
-  if(action?.kind!=="merge"||
+  if(!["merge","move","relocate","relocation"].includes(action?.kind)||
    !Number.isInteger(action.src)||action.src<0||action.src>=100||
    !Number.isInteger(action.dst)||action.dst<0||action.dst>=100)return null;
   const src=positions[action.src],dst=positions[action.dst];
-  const move=simulateMerge(board,src,dst,58,25,64);
+  const move=action.kind==="merge"?simulateMerge(board,src,dst,58,25,64):
+   simulateRelocation(board,src,dst,slots,64);
   if(!move||move.events.some(e=>!positions.includes(e.at))||
    board[positions[0]]!==64||move.board[positions[0]]!==64)return null;
   moves.push(move);
