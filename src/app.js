@@ -8,7 +8,7 @@ import {replayFlightGeometry} from "./replay-flight-geometry.mjs?v=1.18.8";
 import {buildReplayGuide,nextWindReplayStep} from "./replay-guide.mjs?v=1.18.7";
 import {buildCandidates} from "./preparation-core.mjs?v=1.9.9";
 import {getModeCandidates} from "./optimizer-modes.mjs?v=6";
-import {comboSplitPercentages} from "./combo-split-strategies.mjs?v=1.18.0";
+import {comboSplitPercentages} from "./combo-split-strategies.mjs?v=6";
 import {FOUND_CONFIGURATIONS,buildFoundConfiguration} from "./found-configurations.mjs?v=1.18.0";
 import {unlockPrivateExperiment14,buildPrivateExperiment14Candidate} from "./private-experiment14.mjs?v=1.1.0";
 import {searchLookaheadCombos} from "./lookahead-search.mjs?v=1.9.9";
@@ -498,7 +498,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   const cap=clampWindTier($("windCap").value,maxTier);
   $("windCap").value=String(cap);
   syncWindTierLimit();
-  const chain=Math.min(25,Math.max(0,Number($("chainLimit").value)||0));
+  const chain=Math.floor(Math.min(25,Math.max(0,Number($("chainLimit").value)||0)));
   const slots=imported.slots.slice(0,BOARD_CELLS);
   const positions=slots.map((v,i)=>v>=0?i:-1).filter(i=>i>=0);
   if(positions.length<2){$("solverNote").textContent="At least two unlocked slots are required.";$("solverSteps").replaceChildren();return;}
@@ -577,7 +577,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
       researchState.checkedBefore+=history.seen.size;
       if(!history.persistent)researchState.persistent=false;
       // Older or corrupted results must never become the new baseline.
-      if(history.best?.search?.moves&&history.best?.board){
+      if(history.best?.search?.moves&&history.best?.board&&verifyImportedResearchBest(context,history.best)){
         try{
           const verified=validateComboReplay(history.best.board,
            history.best.search.moves,cap,chain,layout.slots,maxTier);
@@ -932,7 +932,9 @@ async function showSolver(signal,foundId=null,savedOnly=false){
    }catch(error){
     if(!(error?.name==="AbortError"&&activeSearch?.keepBestRequested))throw error;
    }
-   if(dualSplit&&currentRunSolution)solution={...currentRunSolution,testedCandidates:evaluatedCount};
+   if(dualSplit&&currentRunSolution){solution={...currentRunSolution,testedCandidates:evaluatedCount};showCurrentRun=true;}
+   if(!signal.aborted){$("optimizerProgressBar").max=Math.max(1,trialDone);$("optimizerProgressBar").value=trialDone;}
+   statsUpdate();
   }
   if(signal.aborted&&!activeSearch?.keepBestRequested)throwIfCancelled(signal);
   if(!solution||!solution.search)throw Error("No valid preparations for these tier settings.");
@@ -966,7 +968,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   setComboScoreBubble(false,result.score);
   $("solverMoves").textContent=verified.merges;
   $("solverRepositions").textContent=verified.repositions;
-  $("solverNote").textContent=(custom?"Custom board · staircase recycling, greedy, beam, and tactical reposition searches tested. ":
+  $("solverNote").textContent=(custom?"Custom board · V6 full-sequence refinement. ":
    solution.testedCandidates===0?"Loaded previously verified best configuration. ":
    "Best of "+solution.testedCandidates+" new preparations (base Tier "+solution.base+", "+solution.shape+"). ")+result.remaining+" occupied sushi remain. Heat model: "+mode+". Scores remain estimates, not a guaranteed maximum.";
   if(activeSearch?.keepBestRequested&&dualSplit)
@@ -1729,7 +1731,7 @@ $("stopKeepBest").addEventListener("click",requestKeepBest);
 // Research history never includes the imported Idleon account JSON.
 function verifyImportedResearchBest(context,candidate){
  try{
-  const [version,maxTier,cap,chain,base,protectedTop,slots]=JSON.parse(context);
+  const [version,maxTier,cap,chain,base,protectedTop,slots,execution]=JSON.parse(context);
   if(!Array.isArray(slots)||slots.length!==BOARD_CELLS||
    !Array.isArray(candidate.board)||candidate.board.length!==BOARD_CELLS||
    !Array.isArray(candidate.slots)||candidate.slots.length!==BOARD_CELLS||
@@ -1742,6 +1744,15 @@ function verifyImportedResearchBest(context,candidate){
    !Number.isSafeInteger(candidate.search?.score))return false;
   const verified=validateComboReplay(candidate.board,candidate.search.moves,
    cap,chain,slots,maxTier);
+  if(version==="combo-search-v6"){
+   if(!Array.isArray(execution)||execution.length!==4)return false;
+   const [movement,timeout,mergeTime,relocationTime]=execution;
+   const anchor=candidate.strategySections?.protectedPosition;
+   if(protectedTop&&(anchor==null||candidate.board[anchor]!==Math.max(64,maxTier)))return false;
+   if(!movement&&verified.repositions)return false;
+   if(!validateTiming(candidate.search.moves,timeout,mergeTime,relocationTime).valid)return false;
+   if(candidate.search.moves.some(m=>slots[m.src]<0||slots[m.dst]<0||m.src===anchor||m.dst===anchor||m.events?.some(e=>slots[e.at]<0||e.at===anchor)))return false;
+  }
   return verified.score===candidate.search.score&&
    verified.board.every((tier,i)=>tier===candidate.search.board[i]);
  }catch{return false;}
