@@ -3,7 +3,7 @@
 // optimizer mode is intentionally excluded so Fast/Mid/Slow/Max share work.
 const DATABASE="idleon-sushi-research";
 const VERSION=1;
-export const RESEARCH_RULES_VERSION="combo-search-v1";
+export const RESEARCH_RULES_VERSION="combo-search-v6";
 let databasePromise;
 const fallbackChecked=new Map();
 const fallbackBest=new Map();
@@ -11,9 +11,9 @@ const fallbackBest=new Map();
 export function researchBoardKey(board){
  return board.join(",");
 }
-export function researchContext({maxTier,cap,chain,selectedBase,protectHighest,slots}){
+export function researchContext({maxTier,cap,chain,selectedBase,protectHighest,slots,execution={}}){
  return JSON.stringify([RESEARCH_RULES_VERSION,maxTier,cap,chain,selectedBase,
-  Boolean(protectHighest),slots]);
+  Boolean(protectHighest),slots,[Boolean(execution.movementMittens),execution.timeout??5.5,execution.mergeTime??1.5,execution.relocationTime??.6]]);
 }
 function openResearchDatabase(){
  if(!("indexedDB" in globalThis))return Promise.resolve(null);
@@ -149,8 +149,9 @@ export async function importResearchData(data,validateBest){
  const contextValid=context=>{
   if(typeof context!=="string"||context.length>2500)return false;
   try{const parts=JSON.parse(context);
-   return Array.isArray(parts)&&parts.length===7&&
-    parts[0]===RESEARCH_RULES_VERSION&&Array.isArray(parts[6])&&
+   return Array.isArray(parts)&&((parts.length===7&&parts[0]==="combo-search-v1")||
+    (parts.length===8&&parts[0]===RESEARCH_RULES_VERSION&&Array.isArray(parts[7])&&parts[7].length===4&&
+     typeof parts[7][0]==="boolean"&&parts[7].slice(1).every(v=>Number.isFinite(v)&&v>0)))&&Array.isArray(parts[6])&&
     parts[6].length<=1000;
   }catch{return false;}
  };
