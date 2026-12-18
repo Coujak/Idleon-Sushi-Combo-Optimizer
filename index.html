@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idleon Sushi Station Lab</title><link rel="icon" type="image/png" sizes="160x160" href="assets/sushi-station-lab-logo.png?v=1"><link rel="apple-touch-icon" href="assets/sushi-station-lab-logo.png?v=1"><link rel="stylesheet" href="styles.css?v=1.51.1"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idleon Sushi Station Lab</title><link rel="icon" type="image/png" sizes="160x160" href="assets/sushi-station-lab-logo.png?v=1"><link rel="apple-touch-icon" href="assets/sushi-station-lab-logo.png?v=1"><link rel="stylesheet" href="styles.css?v=1.51.1"><link rel="stylesheet" href="knowledge-guide.css?v=1"></head>
 <body><main class="shell"><header class="hero"><div class="hero-copy"><div class="eyebrow hero-eyebrow"><span class="eyebrow-dot"></span> IDLEON · SUSHI STATION TOOLKIT</div><h1>Sushi Station <span>Lab</span></h1><p>Your Sushi Station companion: explore your account, plan the next upgrade, study knowledge tiers, and optimize your Combo Meter.</p><div class="hero-chips"><span>✦ Account overview</span><span>↗ Combo Meter planner</span><span>◈ Upgrade & Knowledge guides</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-orbit"></div><img src="assets/sushi-station-lab-logo.png?v=1" alt=""></div></header>
 <nav class="lab-navigation" aria-label="Sushi Station sections" role="tablist">
 <button type="button" class="lab-nav-button" role="tab" data-lab-target="overview" aria-controls="lab-overview" aria-selected="true">Overview</button>
@@ -310,36 +310,17 @@
 <section id="knowledgePlanner" class="panel lab-knowledge-planner hidden" role="tabpanel" aria-label="Knowledge Leveling Planner" aria-hidden="true">
  <div class="heading"><div><div class="eyebrow">SUSHI STATION · KNOWLEDGE LEVELING</div><h2>Knowledge Leveling Planner</h2></div><span class="status lab-kp-beta-tag">Beta · EXP planner</span></div>
  <p class="hint lab-kp-intro">Plan Knowledge EXP using your imported Sushi Station save.</p>
- <div class="lab-kp-section-head lab-kp-strategy-head"><h3>1 · Strategy</h3></div>
+ <div class="lab-kp-section-head lab-kp-strategy-head"><h3>1 · Next Knowledge level</h3></div>
  <div class="lab-kp-controls">
-  <label>EXP strategy<select id="knowledgePlanMode" aria-label="Knowledge EXP strategy"><option value="balanced">Balanced · spread EXP across tiers</option><option value="focused">Focused · prepare and harvest one tier</option></select></label>
-  <label id="knowledgePlanTargetLabel" class="hidden">Target Sushi<select id="knowledgePlanTarget" aria-label="Focused Sushi target"></select></label>
+  <label id="knowledgePlanTargetLabel">Target Sushi<select id="knowledgePlanTarget" aria-label="Focused Sushi target"></select></label>
   <label class="lab-kp-passive-toggle" title="Keep existing Sushi on Cold or Milktoast plates. This reduces available working slots."><input id="knowledgePlanProtectPassive" type="checkbox"> <span>Preserve passive Sushi</span></label>
-  <label class="lab-kp-passive-toggle" title="Optimize from your imported board with every Sushi kept in its exact position. No free cleanup or disappearing Sushi."><input id="knowledgePlanUseCurrentBoard" type="checkbox"> <span>Use my current Sushi board</span></label>
  </div>
- <div id="knowledgePlanBalancedRange" class="lab-kp-balanced-range">
-  <div class="lab-kp-range-heading"><strong>Balanced tier range</strong><span id="knowledgePlanRangeValue" class="lab-kp-range-badge">T1 → T64</span></div>
-  <div id="knowledgePlanDualRange" class="lab-kp-dual-range" style="--kp-start:0%;--kp-end:100%">
-   <div class="lab-kp-dual-range-track" aria-hidden="true"><span></span></div>
-   <input id="knowledgePlanRangeStart" type="range" min="1" max="64" step="1" value="1" aria-label="Balanced starting Knowledge Sushi tier">
-   <input id="knowledgePlanRangeEnd" type="range" min="1" max="64" step="1" value="64" aria-label="Balanced ending Knowledge Sushi tier">
-  </div>
-  <div class="lab-kp-range-endpoints">
-   <label for="knowledgePlanRangeStart">Start <output id="knowledgePlanRangeStartValue" for="knowledgePlanRangeStart">T1</output></label>
-   <label for="knowledgePlanRangeEnd">End <output id="knowledgePlanRangeEndValue" for="knowledgePlanRangeEnd">T64</output></label>
-  </div>
-  <label class="lab-kp-passive-toggle" style="display:inline-flex;margin-top:12px" title="Keep creating and banking the chosen end-tier Sushi, then harvest only when full to recover space.">
-   <input id="knowledgePlanStackEndTier" type="checkbox" checked>
-   <span>Stack end-tier Sushi · keep creating T64</span>
-  </label>
- </div>
- <div class="lab-kp-strategy-detail" id="knowledgePlanStrategyDetail" aria-live="polite">Balanced · spread EXP through the selected range while preparing and banking T64 copies.</div>
+ <div class="lab-kp-strategy-detail" id="knowledgePlanStrategyDetail" aria-live="polite"></div>
  <details class="lab-kp-settings">
   <summary>Timing &amp; rate calibration (optional)</summary>
   <div class="lab-kp-settings-grid">
    <label>Seconds per cook<input id="knowledgePlanCookSeconds" type="number" min="0.2" max="60" step="0.1" value="2"></label>
    <label>Seconds per merge<input id="knowledgePlanMergeSeconds" type="number" min="0.2" max="60" step="0.1" value="1.5"></label>
-   <label>Refill waves to simulate<input id="knowledgePlanRounds" type="number" min="1" max="12" step="1" value="6"></label>
    <label>Fuel generation/hr<input id="knowledgePlanFuelRate" type="text" inputmode="decimal" placeholder="Estimated from JSON"></label>
    <label>Fuel capacity<input id="knowledgePlanFuelCap" type="text" inputmode="decimal" placeholder="Estimated from JSON"></label>
    <label>Base EXP per creation<input id="knowledgePlanXpPerCreation" type="text" inputmode="decimal" placeholder="Estimated from JSON"></label>
@@ -357,76 +338,24 @@
  </div>
  <div id="knowledgePlanFeatured" class="hidden"></div>
  <div id="knowledgePlanRotation" class="hidden">
-  <div class="lab-kp-section-head"><h3>2 · Walkthrough</h3></div>
-  <div class="lab-kp-replay-shell">
-   <div class="lab-kp-replay-heading">
-    <div class="lab-kp-replay-actions" role="group" aria-label="Knowledge replay controls">
-     <div class="lab-kp-replay-group lab-kp-replay-group-navigation">
-      <button id="knowledgePlanReset" type="button" class="button secondary">Step 0</button>
-      <button id="knowledgePlanPrepared" type="button" class="button secondary">Prepared</button>
-      <button id="knowledgePlanNextRefill" type="button" class="button secondary">Next refill</button>
-      <button id="knowledgePlanNextHarvest" type="button" class="button secondary hidden">Next harvest</button>
-       <button id="knowledgePlanNextTargetCreation" type="button" class="button secondary hidden" title="Jump to the next creation of your selected tier">Next target creation</button>
-       <button id="knowledgePlanTargetCancel" type="button" class="button secondary hidden" title="Stop searching and keep your previous walkthrough">Cancel</button>
-      <button id="knowledgePlanEnd" type="button" class="button secondary">Final step</button>
-     </div>
-     <div class="lab-kp-replay-group lab-kp-replay-group-playback">
-      <button id="knowledgePlanPrev" type="button" class="button secondary" aria-label="Previous step">Previous</button>
-      <button id="knowledgePlanPlay" type="button" class="button secondary">Play</button>
-      <button id="knowledgePlanNext" type="button" class="button secondary" aria-label="Next step">Next</button>
-      <label class="lab-kp-speed-label" for="knowledgePlanSpeed">Speed
-        <select id="knowledgePlanSpeed" aria-label="Replay speed">
-         <option value="3600">0.5×</option>
-         <option value="2400">0.75×</option>
-         <option value="1800" selected>1×</option>
-         <option value="1200">1.5×</option>
-         <option value="900">2×</option>
-         <option value="600">3×</option>
-        </select>
-       </label>
-     </div>
-     <div class="lab-kp-replay-group lab-kp-replay-group-continue">
-      <button id="knowledgePlanContinue" type="button" class="button primary hidden" title="Click for 5% more refills; hold to repeat, release to stop">Continue rotation</button>
-     </div>
-    </div>
-   </div>
-   <p id="knowledgePlanContinueStatus" class="hint hidden lab-kp-continue-status" role="status" aria-live="polite"></p>
-   <div class="lab-kp-step-head"><p id="knowledgePlanStepTitle" class="lab-kp-step-title" aria-live="polite">Step 0 · Start cycle</p><span id="knowledgePlanStepKind" class="lab-kp-step-kind">START</span></div>
-   <p id="knowledgePlanStepDetail" class="hint"></p>
-   <div id="knowledgePlanCreatedXp" class="lab-kp-created-exp hidden" aria-label="Knowledge EXP from Sushi created in this step"></div>
-   <progress id="knowledgePlanReplayProgress" class="lab-kp-replay-progress" max="1" value="0" aria-label="Walkthrough step progress"></progress>
-   <div class="lab-kp-board-legend" aria-label="Sushi plate color legend">
-    <span><i class="lab-kp-legend-swatch slot-0"></i>Regular</span>
-    <span><i class="lab-kp-legend-swatch slot-1"></i>Hot</span>
-    <span><i class="lab-kp-legend-swatch slot-2"></i>Cold</span>
-    <span><i class="lab-kp-legend-swatch slot-3"></i>Milktoast</span>
-    <span><i class="lab-kp-legend-swatch protected"></i>Protected</span>
-    <span><i class="lab-kp-legend-swatch affected"></i>Current step</span>
-   </div>
-  <div class="lab-kp-board-wrap"><div id="knowledgePlanBoard" class="lab-kp-board" role="img" aria-label="Optimized Sushi rotation board"></div></div>
-  <div class="lab-kp-replay-footer">
-   <span id="knowledgePlanStepCount">Step 0</span>
-   <span id="knowledgePlanFocusProgress" class="hidden"></span>
-   <span id="knowledgePlanStepXp">EXP in step: —</span>
-   <span id="knowledgePlanFrameXp">Cycle EXP so far: —</span>
-  </div>
-  </div>
-  <div class="lab-kp-section-head"><h3>3 · Knowledge progression</h3><span class="lab-kp-estimate-tag">Estimated</span></div>
-  <p class="hint lab-kp-projection-note">Active EXP is cumulative from Step 0, including all starter-board cooking, not just actions after Prepared. EXP/hr and Next level are estimates. Knowledge Leveling assumes every available fireplace is switched to pink Lithium; see the setup warning if your imported layout differs.</p>
+  <div class="lab-kp-section-head"><h3>2 · Knowledge progression</h3><span class="lab-kp-estimate-tag">Estimated</span></div>
+  <p class="hint lab-kp-projection-note">The focused row shows new creations needed for the next level [estimated board fills]. Each refill uses only free slots. Estimates assume pink fireplaces and exclude passive EXP from the creation goal. Cooking rolls can change the route.</p>
   <div class="lab-kp-progression-controls">
    <label class="lab-kp-show-zero"><input id="knowledgePlanShowZero" type="checkbox"> Show zero-EXP tiers</label>
    <div class="lab-kp-exp-legend" aria-label="Knowledge EXP progress colors">
-    <span><i class="is-current"></i> Current</span><span><i class="is-gained"></i> Gained by step</span>
+    <span><i class="is-current"></i> Current</span><span><i class="is-gained"></i> Projected gain</span>
    </div>
    <span id="knowledgePlanLevelCount" class="lab-kp-tier-count">—</span>
   </div>
   <p id="knowledgePlanLevelEmpty" class="hint hidden">No tiers gain EXP in this preview. Show zero-EXP tiers to see all.</p>
   <div class="lab-table-wrap"><table class="lab-data-table lab-kp-progress-table"><thead><tr>
-   <th scope="col">Sushi tier</th><th scope="col">Active EXP · since Step 0</th><th scope="col">Total EXP/hr · est.</th><th scope="col">Next level · est.</th>
+   <th scope="col">Sushi tier</th><th scope="col">Active EXP · simulated</th><th scope="col">Total EXP/hr · est.</th><th scope="col">Next level · est.</th>
   </tr></thead><tbody id="knowledgePlanLevelRows"></tbody></table></div>
+  <div class="lab-kp-section-head"><h3>3 · How to play</h3></div>
+  <div id="knowledgeGuide"></div>
  </div>
  <div id="knowledgePlanPassive" class="hidden"></div>
- <details class="lab-kp-guide"><summary>Included mechanics and limitations</summary><ul id="knowledgePlanTips"></ul></details>
+
 </section>
 
 </div>
@@ -571,4 +500,4 @@
  <p id="labKnowledgeEmpty" class="hint lab-empty-state hidden">No Sushi tiers match the selected filters.</p>
  <p class="hint lab-disclaimer">Permanent tier rewards appear beneath each Sushi name. Knowledge Bonus shows the current effect with its value and the projected next-level effect, including the 2× Perfecto effect where unlocked. The original Perfecto icon marks Perfectos; undiscovered tiers show a base Lv 1 preview only. “Ready to level” means imported EXP reaches the next-level requirement, not an automatic level-up. Missing save data remains unavailable.</p>
 </section></div>
-</main><script type="module" src="src/app.js?v=1.51.1"></script></body></html>
+</main><script type="module" src="src/app.js?v=1.52.0"></script></body></html>

@@ -10,6 +10,12 @@ const occupied=(board,i)=>Number.isInteger(board[i])&&board[i]>0&&board[i]<=TIER
 const enabled=(slots,i)=>Number.isInteger(slots[i])&&slots[i]>=0&&slots[i]<=3;
 const count=(arr,value)=>arr.filter(x=>x===value).length;
 
+export function passivePlateBases(rows=[]){
+ const strength=1+rows.filter(r=>r.discovered&&r.category===8&&Number.isFinite(r.bonus))
+  .reduce((sum,r)=>sum+Math.max(0,r.bonus),0)/100;
+ return {coldBase:0.2*strength,milktoastBase:strength};
+}
+
 export function projectPassiveKnowledge(board,slots,fires,options={}){
  if(!Array.isArray(board)||!Array.isArray(slots)||!Array.isArray(fires)||
   board.length!==VALID||slots.length!==VALID||fires.length!==15)
@@ -50,7 +56,7 @@ export function recommendPassiveKnowledgeLayout(board,slots,fires,{targetTier=nu
  const current=projectPassiveKnowledge(board,slots,fires,options);
  const coldCount=count(slots,2),milkCount=count(slots,3);
  const occupiedPositions=board.flatMap((tier,i)=>enabled(slots,i)&&occupied(board,i)?[i]:[]);
- const pinkBonus=i=>fires[i%15]===3&&options.lithiumUnlocked===true?2:1;
+ const pinkBonus=i=>fires[i%15]===3&&options.lithiumUnlocked===true?positive(options.lithiumMultiplier,2):1;
  const tierOrder=(a,b)=>board[b]-board[a]||pinkBonus(b)-pinkBonus(a)||a-b;
  const ranked=occupiedPositions.slice().sort((a,b)=>{
   if(targetTier!==64){

@@ -1,3 +1,4 @@
+import {calculateKnowledgeFireplaceStrength} from "./knowledge-creation-exp.mjs?v=1.0.2";
 import {SUSHI_UPGRADES,SUSHI_KNOWLEDGE,KNOWLEDGE_CATEGORIES,ELIGIBLE_DOUBLERS} from "./sushi-reference.mjs?v=1.16.6";
 import {formatCompactNumber} from "./number-format.mjs?v=1.0.1";
 import {sushiTierReward} from "./sushi-tier-rewards.mjs?v=1.0.0";
@@ -111,11 +112,9 @@ export function sushiUpgradeExtraText(upgrade,save){
  const slot=knowledge?1+knowledge.filter(x=>x.discovered&&x.category===8)
   .reduce((a,x)=>a+x.bonus,0)/100:null;
  const sparks=raw[4]?.[2],spark=Number(sparks);
- const sparkMulti=Number.isFinite(spark)&&spark>0?
-  .2*Math.log2(spark)+Math.log10(spark):0;
- const fireplace=knowledge&&sparks!==undefined&&Number.isFinite(spark)?
-  (1+knowledge.filter(x=>x.discovered&&x.category===9).reduce((a,x)=>a+x.bonus,0)/100)
-  *(1+sparkMulti/100):null;
+ const effect=calculateKnowledgeFireplaceStrength(knowledge??[],sparks);
+ const sparkMulti=effect.sparkBonus;
+ const fireplace=knowledge&&effect.sparksKnown?effect.strength:null;
  if(idx===14)return slot===null?null:multi(50*slot);
  if(idx===15)return slot===null?null:fmt(.2*slot);
  if(idx===16)return slot===null?null:fmt(slot);

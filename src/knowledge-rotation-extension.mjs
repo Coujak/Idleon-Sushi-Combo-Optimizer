@@ -51,7 +51,7 @@ export function combineKnowledgeContinuation(previous,chunk,requestedWaves=6){
  const targetPreviewExpPerHour=duration>0?targetExp*3600/duration:0;
  const additional=Math.max(1,Math.floor(Number(requestedWaves))||6);
  return {...previous,
-  steps,finalBoard:chunk.finalBoard,
+  goalXp:chunk.goalXp,steps,finalBoard:chunk.finalBoard,
   protectedIndices:chunk.protectedIndices,
   roundsCompleted:previous.roundsCompleted+chunk.rounds,
   roundsRequested:chunk.completed?

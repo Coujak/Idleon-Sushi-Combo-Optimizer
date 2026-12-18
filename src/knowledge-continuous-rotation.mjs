@@ -19,7 +19,7 @@ export function simulateContinuousKnowledgeRotation({
  rounds=6,pattern="wind",recipeOffset=0,packingMode="simple",protectedIndices=[],
  protectFocusedMilktoast=true,startingContext="imported",
  coverageTiers=[],coverageMode="recover",roundOffset=0,
- startingTargetCreated=0,maximumActions=1800
+ startingTargetCreated=0,levelGoal=null,maximumActions=1800
 }={}){
  if(!Array.isArray(startingBoard)||startingBoard.length!==SIZE||
    !Array.isArray(slots)||slots.length!==SIZE)throw Error("Knowledge rotation requires an 8×15 board");
@@ -57,6 +57,7 @@ export function simulateContinuousKnowledgeRotation({
   [...new Set(coverageTiers.filter(t=>Number.isInteger(t)&&t>=1&&t<=MAX))]:
   Array.from({length:MAX},(_,i)=>i+1);
  let balancedCycles=0;
+ let totalXp=levelGoal?.xp??0;
  const expDelta=events=>{
   const out=blank();
   for(const event of events){
@@ -68,7 +69,14 @@ export function simulateContinuousKnowledgeRotation({
    // action can create several Sushi under different fireplace columns.
    event.knowledgeExp=value;
    out[event.tier]+=value;gains[event.tier]+=value;
-   if(bankingTarget&&event.tier===targetTier)targetCreated++;
+   if(bankingTarget&&event.tier===targetTier){
+    targetCreated++;
+    totalXp+=value;
+    if(levelGoal&&totalXp>=levelGoal.required){
+     completed=true;
+     haltReason="T"+targetTier+" has enough Knowledge EXP for the next level";
+    }
+   }
   }
   return out;
  };
@@ -127,7 +135,12 @@ export function simulateContinuousKnowledgeRotation({
  };
  const performCook=(at,tier)=>{
   if(!playable.has(at)||board[at]!==0)return false;
-  const result=Math.min(MAX,tier+guaranteedBonus);
+  // A reproducible example of the fractional +tier roll. Carry the
+  // cumulative cook index across preview chunks to avoid rounding bias.
+  const chance=(levelGoal?.extraChance??0)/100;
+  const n=(levelGoal?.cooks??0)+cooks;
+  const extra=Math.round((n+1)*chance)-Math.round(n*chance);
+  const result=Math.min(MAX,tier+guaranteedBonus+extra);
   const cost=Number(cookCost(tier));
   if(!Number.isFinite(cost)||cost<0)return false;
   board[at]=result;fuel+=cost;cooks++;
@@ -209,7 +222,7 @@ export function simulateContinuousKnowledgeRotation({
    if(!best)break;
    if(!applyMerge(best.src,best.dst))break;
    performed++;
-   if(mode==="balanced"&&completed)break;
+   if(completed)break;
    if(compressFocus&&slotsFree.length-occupied(board)>=
     Math.min(10,Math.ceil(slotsFree.length*.15)))break;
   }
@@ -340,9 +353,9 @@ export function simulateContinuousKnowledgeRotation({
    "Merging T"+targetTier+" into T"+(Math.min(MAX,targetTier+1))+
    (targetTier===64?" (capped)":"")+" awards EXP to the RESULT tier.");
   let merged=0;
-  for(let tier=targetTier;tier<=MAX&&frames.length<maxActions;tier++){
+  for(let tier=targetTier;tier<=MAX&&!completed&&frames.length<maxActions;tier++){
    // Higher-tier products from lower-tier harvest merges can themselves pair.
-   while(frames.length<maxActions){
+   while(!completed&&frames.length<maxActions){
     const indices=slotsFree.filter(i=>board[i]===tier);
     const sources=indices.filter(i=>i!==permanentT64Index&&!protectedSet.has(i));
     let picked=null;
@@ -367,7 +380,7 @@ export function simulateContinuousKnowledgeRotation({
   const reclaimed=filledBefore-occupied(board);
   focusCompressed+=Math.max(0,before-after);
   harvestBatches.push({before,after,merged,reclaimed,reason});
-  record("stage","Harvest finished · "+reclaimed+" slots recovered",
+  if(!completed)record("stage","Harvest finished · "+reclaimed+" slots recovered",
    merged+" legal merges · "+after+" T"+targetTier+
    " copies remain (protected copies can remain banked). "+
    "Refill freed slots to begin another preparation.");
@@ -384,6 +397,7 @@ export function simulateContinuousKnowledgeRotation({
    // Work on all non-target pairs first. A full target stockpile is harvested
    // only when no further cooking is possible in the current preparation.
    mergePass({compressFocus:false});
+   if(completed)break;
    parkLeftovers();
    if(slotsFree.length===occupied(board)){
     if(count(board,targetTier)>=2)harvestFocus("Board full: no empty cooking slots");
@@ -392,14 +406,18 @@ export function simulateContinuousKnowledgeRotation({
    if(slotsFree.length===occupied(board)){
     haltReason="No unlocked empty positions remain after legal harvest";break;
    }
+   if(completed)break;
    fillRound(wave+roundOffset);
-   mergePass({compressFocus:false});
-   parkLeftovers();
    roundsDone++;
+   if(completed)break;
+   mergePass({compressFocus:false});
+   if(completed)break;
+   parkLeftovers();
    // If the preparation has saturated, harvest only after all available
    // non-target merges and Wind cascades have finished.
    if(slotsFree.length===occupied(board)&&count(board,targetTier)>=2)
     harvestFocus("Prepared board saturated after refill "+(wave+roundOffset));
+   if(completed)break;
   }
   if(!haltReason)haltReason=roundsDone>=rounds?
    "Preparation preview limit reached; banked Sushi carry forward":
@@ -471,7 +489,7 @@ export function simulateContinuousKnowledgeRotation({
   targetExp:gains[targetTier],
   highestTier:highest(final),remaining:remaining(final,slots),
   active:occupied(final),cooks,merges,moves,windEvents,fuel,
-  gains,totalExp,reason:haltReason,
+  goalXp:totalXp,gains,totalExp,reason:haltReason,
   // This preview is a finite window; not all windows are steady-state.
   packingMode,recipeOffset,balancedCycles,
   coveredTiers:discoveredCoverage.filter(t=>gains[t]>0),

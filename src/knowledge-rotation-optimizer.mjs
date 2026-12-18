@@ -1,19 +1,19 @@
 // Search legal cook/merge/park rotations from freshly DESIGNED preparation
 // scenarios. The imported board provides account constraints, not ingredients.
-import {simulateContinuousKnowledgeRotation} from "./knowledge-continuous-rotation.mjs?v=1.0.20";
+import {simulateContinuousKnowledgeRotation} from "./knowledge-continuous-rotation.mjs?v=1.0.22";
 import {estimateKnowledgeRefillFuel} from "./knowledge-fuel-safety.mjs?v=1.0.1";
 import {
  designKnowledgeStartingBoard,importKnowledgeStartingBoard,captureKnowledgePreparedBoard
 } from "./knowledge-board-design.mjs?v=1.0.1";
 import {
- projectPassiveKnowledge,recommendPassiveKnowledgeLayout
-} from "./knowledge-passive-layout.mjs?v=1.0.1";
+ passivePlateBases,projectPassiveKnowledge,recommendPassiveKnowledgeLayout
+} from "./knowledge-passive-layout.mjs?v=1.0.2";
 import {estimateSushiFuelEconomy,sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.16.8";
-import {getKnowledgeRows,getUpgradeRows} from "./lab-model.mjs?v=1.19.13";
+import {getKnowledgeRows,getUpgradeRows} from "./lab-model.mjs?v=1.19.15";
 import {getSushiDashboardMetrics} from "./dashboard-metrics.mjs?v=1.0.2";
-import {normalizeKnowledgeCycleOptions} from "./knowledge-cycle-optimizer.mjs?v=1.0.5";
+import {normalizeKnowledgeCycleOptions} from "./knowledge-cycle-optimizer.mjs?v=1.0.6";
 import {inspectKnowledgePinkFireplaces} from "./knowledge-pink-fireplaces.mjs?v=1.0.0";
-import {calculateKnowledgeCreationExp} from "./knowledge-creation-exp.mjs?v=1.0.1";
+import {calculateKnowledgeCreationExp} from "./knowledge-creation-exp.mjs?v=1.0.2";
 
 export {normalizeKnowledgeCycleOptions};
 const SIZE=120,COLS=15;
@@ -149,6 +149,7 @@ export function optimizeKnowledgeRotation(save,rawOptions={},onProgress=null){
  const design=options.useCurrentBoard?
   importKnowledgeStartingBoard(layout,options):designKnowledgeStartingBoard(layout,options);
  const protectedIndices=design.protectedIndices;
+ const plateBases=passivePlateBases(eligible);
  const originalProfile=expProfile(save,eligible,options,layout.fires,metrics);
  if(options.mode==="balanced"&&!options.useCurrentBoard&&
     balancedEndTier<1+originalProfile.guaranteed)
@@ -157,6 +158,16 @@ export function optimizeKnowledgeRotation(save,rawOptions={},onProgress=null){
    ". The selected Balanced end tier T"+balancedEndTier+
    " cannot be created from the designed starting board. Choose an end tier at or above T"+
    (1+originalProfile.guaranteed)+".");
+ const row=eligible.find(r=>r.tier===targetTier);
+ const levelGoal=options.mode==="focused"&&options.useCurrentBoard?
+  {xp:row.xp,required:row.xpReq,cooks:0,extraChance:originalProfile.fractional}:null;
+ if(levelGoal){
+  if(!Number.isFinite(row.xp)||!Number.isFinite(row.xpReq))
+   return fail("The export is missing this tier’s Knowledge EXP or level.");
+  if(row.xp>=row.xpReq)return fail("T"+targetTier+" is ready to level up · 0 creations [0 fills]. Open Knowledge in game and import again.");
+  if(targetTier===1&&originalProfile.guaranteed>0)
+   return fail("Your guaranteed cooking bonus skips T1. Use Cold or Milktoast for passive T1 EXP.");
+ }
  const minimumResultTier=1+originalProfile.guaranteed;
  // Preserve a usable default T1–T64 range on accounts that always cook
  // at least T2. Non-default requested Starts must be honored exactly.
@@ -244,7 +255,7 @@ export function optimizeKnowledgeRotation(save,rawOptions={},onProgress=null){
      startingBoard:design.board,slots:layout.slots,mode:options.mode,targetTier,
      requestedTier:cookTier,guaranteedBonus:xp.guaranteed,
      balancedEndTier,stackEndTier:options.mode==="balanced"&&options.stackEndTier,
-     windCap,chain,expAt:xp.expAt,
+     levelGoal,windCap,chain,expAt:xp.expAt,
      cookCost:sushiDirectCookFuel,rounds,pattern,
      recipeOffset,packingMode,protectedIndices,
      coverageTiers:options.mode==="balanced"?balancedTiers:eligible.map(row=>row.tier),
@@ -270,7 +281,7 @@ export function optimizeKnowledgeRotation(save,rawOptions={},onProgress=null){
     const fuelWaitSeconds=rotation.fuel*3600/fuelRate;
     const durationSeconds=Math.max(activeSeconds,fuelWaitSeconds);
     if(!(durationSeconds>0))continue;
-    const passiveOpts={lithiumUnlocked:xp.lithiumEnabled,
+    const passiveOpts={...plateBases,lithiumUnlocked:xp.lithiumEnabled,
      lithiumMultiplier:xp.lithium,globalMultiplier:xp.globalMultiplier};
     const passiveStart=projectPassiveKnowledge(design.board,layout.slots,
      fire.fires,passiveOpts);
@@ -291,7 +302,7 @@ export function optimizeKnowledgeRotation(save,rawOptions={},onProgress=null){
      Math.max(high,...frame.events.filter(e=>e.tier<=targetTier&&
       ["cook","merge","wind"].includes(e.kind)).map(e=>e.tier),0),0);
     const rank=options.mode==="focused"?[
-     rotation.targetCreated, rotation.peakTargetCopies,
+     rotation.completed?1:0,rotation.completed?-durationSeconds:rotation.targetCreated, rotation.peakTargetCopies,
      focus, precursor, rotation.harvested,
      -durationSeconds
     ]:[
@@ -346,7 +357,7 @@ export function optimizeKnowledgeRotation(save,rawOptions={},onProgress=null){
  const preparation=captureKnowledgePreparedBoard(rotation.frames,design.board);
  const passiveRecommendation=recommendPassiveKnowledgeLayout(
   layout.tiles,layout.slots,best.fire.fires,{
-   targetTier,lithiumUnlocked:best.xp.lithiumEnabled,
+   ...plateBases,targetTier,lithiumUnlocked:best.xp.lithiumEnabled,
    lithiumMultiplier:best.xp.lithium,globalMultiplier:best.xp.globalMultiplier
   });
  // A pre-existing T64 anchor must not count as progress made by the solver.
@@ -380,7 +391,7 @@ export function optimizeKnowledgeRotation(save,rawOptions={},onProgress=null){
   stackEndTier:options.mode==="balanced"&&options.stackEndTier,
   actualBalancedStartTier:actualStartTier,
   balancedTiers:options.mode==="balanced"?balancedTiers:[],
-  options,layout,
+  options,layout,levelGoal,goalXp:rotation.goalXp,
   importedBoard:layout.tiles.slice(),design,
   startingBoard:rotation.initialBoard,finalBoard:rotation.finalBoard,
   preparedBoard:preparation.board,preparedStep:preparation.step,
@@ -436,7 +447,7 @@ export function optimizeKnowledgeRotation(save,rawOptions={},onProgress=null){
   passive: {
    ...passiveRecommendation,
    imported:projectPassiveKnowledge(layout.tiles,layout.slots,layout.fires,{
-    lithiumUnlocked:best.xp.lithiumEnabled,
+    ...plateBases,lithiumUnlocked:best.xp.lithiumEnabled,
     lithiumMultiplier:best.xp.lithium,
     globalMultiplier:best.xp.globalMultiplier
    }),
@@ -466,11 +477,11 @@ export function optimizeKnowledgeRotation(save,rawOptions={},onProgress=null){
    fireChoice:best.fire.name},
   focusCopies:rotation.focusCopies,focusCompressed:rotation.focusCompressed,
   highestTier:rotation.highestTier,
-  completed:rotation.completed,repeatable:sustained,rotationTerminal:rotation.repeatable,
+  completed:rotation.completed,repeatable:sustained,rotationTerminal:rotation.repeatable||!!levelGoal&&rotation.completed,
   initialBoardMatchesFinal:sustained,
   stranded:rotation.remaining.length,
   considered:candidates,haltReason:rotation.reason,
-  note:(options.useCurrentBoard?"CURRENT BOARD: all imported Sushi retain their original positions. No cleanup is assumed or deletion performed. Existing Sushi earn no new creation EXP merely for being present. ":"DESIGNED BOARD: the proposed preparation may need manual cleanup. ")+"Balanced prepares and refills from the selected Start tier, adjusted for guaranteed cooking bonuses; if Start T1 is impossible, it uses the lowest cookable result and explains why. It does not silently replace a non-default Start with lower-tier Sushi. Balanced ranks actual EXP by its fit to a descending low-to-high-tier staircase, plus tier coverage and active EXP rate, without passive EXP/day. Balanced begins with a full board of the selected starter tier, keeps it on refills, and counts only the resulting legal creation events. The tier-coverage score counts actual Knowledge EXP events, not just passive EXP/day. Any tiers that remain uncovered are reported explicitly; the planner never invents high-tier creation events. First-fill recipes are screened against a conservative Fuel buffer (a precharged full tank, spending at most half the capacity plus Fuel regenerated during normal cooking); this does not claim uninterrupted sustained refills. The starting board can be the exact imported board or a designed clean preparation. Both preserve the highest-tier anchor in its real position. Designed mode may require unmodeled manual cleanup; imported-board mode never omits existing Sushi. Once that starting state is achieved, each subsequent cook, move, Wind cascade and merge is replay-validated. Focused ranks actual target creations and prepared target copies; harvest earns EXP for the result tier. This bounded search is not a mathematical proof of optimality."
+  note:levelGoal?"Step 0 preserves the imported board. The replay models the extra tier chance with evenly spaced bonus rolls. Reimport if actual outcomes differ.":(options.useCurrentBoard?"CURRENT BOARD: all imported Sushi retain their original positions. No cleanup is assumed or deletion performed. Existing Sushi earn no new creation EXP merely for being present. ":"DESIGNED BOARD: the proposed preparation may need manual cleanup. ")+"Balanced prepares and refills from the selected Start tier, adjusted for guaranteed cooking bonuses; if Start T1 is impossible, it uses the lowest cookable result and explains why. It does not silently replace a non-default Start with lower-tier Sushi. Balanced ranks actual EXP by its fit to a descending low-to-high-tier staircase, plus tier coverage and active EXP rate, without passive EXP/day. Balanced begins with a full board of the selected starter tier, keeps it on refills, and counts only the resulting legal creation events. The tier-coverage score counts actual Knowledge EXP events, not just passive EXP/day. Any tiers that remain uncovered are reported explicitly; the planner never invents high-tier creation events. First-fill recipes are screened against a conservative Fuel buffer (a precharged full tank, spending at most half the capacity plus Fuel regenerated during normal cooking); this does not claim uninterrupted sustained refills. The starting board can be the exact imported board or a designed clean preparation. Both preserve the highest-tier anchor in its real position. Designed mode may require unmodeled manual cleanup; imported-board mode never omits existing Sushi. Once that starting state is achieved, each subsequent cook, move, Wind cascade and merge is replay-validated. Focused ranks actual target creations and prepared target copies; harvest earns EXP for the result tier. This bounded search is not a mathematical proof of optimality."
  };
 }
 
@@ -516,6 +527,7 @@ export function continueKnowledgeRotation(save,snapshot,waves=6){
   stackEndTier:snapshot.mode==="balanced"&&snapshot.stackEndTier===true,
   requestedTier:requested,guaranteedBonus:profile.guaranteed,
   windCap:snapshot.windCap,chain:snapshot.windCap>0?25:0,
+  levelGoal:snapshot.levelGoal?{...snapshot.levelGoal,xp:snapshot.goalXp,cooks:snapshot.cooks}:null,
   expAt:profile.expAt,cookCost:sushiDirectCookFuel,rounds:count,
   pattern:snapshot.startingPattern,
   recipeOffset:snapshot.recipeOffset??0,

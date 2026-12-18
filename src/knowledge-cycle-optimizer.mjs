@@ -6,7 +6,7 @@ import {simulateMerge,validateComboReplay} from "./optimizer-core.mjs";
 import {finishSushiBoard} from "./knowledge-cycle-cleanup.mjs?v=1.0.0";
 import {estimateSushiFuelEconomy,sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.16.8";
 import {getSushiDashboardMetrics} from "./dashboard-metrics.mjs?v=1.0.2";
-import {getKnowledgeRows,getUpgradeRows} from "./lab-model.mjs?v=1.19.13";
+import {getKnowledgeRows,getUpgradeRows} from "./lab-model.mjs?v=1.19.15";
 
 const CELLS=120,COLS=15,MAX_TIER=64;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -41,27 +41,17 @@ export function normalizeKnowledgeCycleOptions(raw={}){
   expPerCreation:validPositive(x.expPerCreation)?clamp(Number(x.expPerCreation),0.001,1e12):null
  };
 }
-const upgradeRaw=(rows,id)=>rows.find(x=>x.id===id)?.rawBonus??0;
+import {calculateKnowledgeCreationExp} from "./knowledge-creation-exp.mjs?v=1.0.2";
 function expContext(save,options,rows,metrics,layoutFires){
- const upgrades=getUpgradeRows(save);
- const unlocked=Number(save?.sushi?.[2]?.[13])>0;
- const searing=Number(upgradeRaw(upgrades,37));
- const third=Number(upgradeRaw(upgrades,38));
- const knowledge=rows.filter(x=>x.discovered&&x.category===1&&Number.isFinite(x.bonus))
-  .reduce((a,x)=>a+x.bonus,0);
- const multiplier=(1+Math.max(0,third)/100)*(1+Math.max(0,knowledge)/100);
- // 2nd Degree Searing starts at 1.1 EXP (Lv 1), increasing by 0.1 per
- // effective level. The optional in-game EXP input takes precedence.
- const raw=options.expPerCreation??(1+Math.max(0,searing)/10);
  const lithiumUnlocked=Number(save?.sushi?.[2]?.[26])>0;
- // Lithium Firelighter is a 2× Knowledge EXP multiplier on Sushi above pink
- // fireplaces, including creation and passive sources (passive is not yet
- // included in this active-only cycle). Allow explicit calibration override.
- const lithiumMultiplier=lithiumUnlocked?(options.lithiumMultiplier??2):1;
+ const xp=calculateKnowledgeCreationExp({
+  upgradeRows:getUpgradeRows(save),knowledgeRows:rows,options,lithiumUnlocked,
+  searedUnlocked:Number(save?.sushi?.[2]?.[13])>0,sparks:save?.sushi?.[4]?.[2]
+ });
  const fires=layoutFires.slice();
- const expAt=(tier,index)=>!unlocked?0:
-  raw*multiplier*(fires[index%COLS]===3?lithiumMultiplier:1);
- return {unlocked,fires,lithiumUnlocked,lithiumMultiplier,raw,multiplier,knowledge,third,
+ return {unlocked:xp.unlocked,fires,lithiumUnlocked,lithiumMultiplier:xp.lithium,
+  raw:xp.base,multiplier:xp.globalMultiplier,knowledge:xp.knowledgeBonus,
+  third:xp.thirdDegree,expAt:(_tier,index)=>xp.expAt(fires,index),
   pinkCalibrated:lithiumUnlocked,
   expAt,
   knownCooks:metrics?.cookBonusComplete===true,
@@ -295,7 +285,7 @@ export function optimizeKnowledgeCycle(save,rawOptions={}){
  const metrics=getSushiDashboardMetrics(save);
  const baseCtx=expContext(save,options,rows,metrics,layout.fires);
  if(!baseCtx.unlocked)return fail("Unlock Seared Knowledge to gain EXP from cooking, merging and Wind creations.");
- // Compare real fireplace choices: pink gives 2× EXP on the column, while
+ // Compare real fireplace choices: pink boosts EXP on the column, while
  // replacing an orange fuel fireplace can lower the sustainable refill rate.
  const fireChoices=[{name:"Current fireplaces",fires:layout.fires}];
  if(baseCtx.lithiumUnlocked&&layout.fires.some(x=>x>=0&&x!==3)){
@@ -427,6 +417,6 @@ export function optimizeKnowledgeCycle(save,rawOptions={}){
    totalEXP*3600/best.cycleSeconds:null,
   targetExpPerHour:best.repeatable?
    best.gains[targetTier]*3600/best.cycleSeconds:null,
-  note:"Every merge and cleanup action is verified using the Combo Meter engine; no Sushi can be deleted. EXP/hr and time-to-level appear only if the board can be restored by legal merges. Lithium doubles EXP in pink columns. Passive Milktoast/Cold EXP and uncertain procs are not included; fuel regeneration remains approximate."
+  note:"Every merge and cleanup action is verified using the Combo Meter engine; no Sushi can be deleted. EXP/hr and time-to-level appear only if the board can be restored by legal merges. Lithium boosts EXP in pink columns. Passive Milktoast/Cold EXP and uncertain procs are not included; fuel regeneration remains approximate."
  };
 }

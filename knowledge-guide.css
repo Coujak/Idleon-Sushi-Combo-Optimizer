@@ -1,0 +1,23 @@
+#knowledgePlanner .lab-kp-controls{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}
+#knowledgePlanner .kg-goal{color:#7cead0;font-size:clamp(15px,2vw,20px);font-variant-numeric:tabular-nums}
+#knowledgePlanner .kg-details{margin:12px 0;padding:14px 16px;background:#0a1b24;border:1px solid #294957;border-radius:14px;color:#cde2ec}
+#knowledgePlanner .kg-details summary{font-weight:700;cursor:pointer;color:#c7e9eb}
+#knowledgePlanner .kg-details ol{max-height:245px;overflow:auto;line-height:1.8;font-size:14px;padding-left:34px}
+#knowledgePlanner .kg-lead,#knowledgePlanner .kg-caption{line-height:1.6;color:#cee1e9;margin:12px 0}
+#knowledgePlanner .kg-nav,#knowledgePlanner .kg-legend{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+#knowledgePlanner .kg-nav button[aria-pressed=true]{background:#82e8cf;border-color:#82e8cf;color:#09262a}
+#knowledgePlanner .kg-scroll{overflow:auto}
+#knowledgePlanner .kg-map{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:4px;max-width:840px;min-width:505px;margin:auto}
+#knowledgePlanner .kg-cell{display:grid;place-items:center;aspect-ratio:1;position:relative;border-radius:7px;background:var(--kg-bg,#142932);border:1px solid var(--kg-line,#32505b);color:var(--kg-line,#e4f2ff);font-size:clamp(11px,1.2vw,15px)}
+#knowledgePlanner .kg-cell img{width:75%;height:75%;object-fit:contain}
+#knowledgePlanner .kg-cell img+b,#knowledgePlanner .kg-cell small{position:absolute;padding:1px 3px;background:#04121deb;border-radius:4px;right:1px;bottom:1px;font-size:12px;font-weight:bold}
+#knowledgePlanner .kg-cell small{bottom:auto;right:auto;top:0;left:0}
+.kg-merge{--kg-bg:#183963;--kg-line:#7ebfff}
+.kg-fill{--kg-bg:#123e35;--kg-line:#70ebac}
+.kg-target{--kg-bg:#443715;--kg-line:#ffda69}
+.kg-keep{--kg-bg:#392657;--kg-line:#d3a2ff}
+.kg-locked{--kg-bg:#141c22;--kg-line:#53636d}
+#knowledgePlanner .kg-legend span{font-size:12px;display:flex;align-items:center;gap:6px}
+#knowledgePlanner .kg-legend span:before{content:"";border-radius:3px;background:var(--kg-line);width:10px;height:10px}
+#knowledgePlanner .lab-kp-tier-exp-current{overflow-wrap:anywhere}
+.kg-wind{--kg-bg:#164456;--kg-line:#60e3fa}

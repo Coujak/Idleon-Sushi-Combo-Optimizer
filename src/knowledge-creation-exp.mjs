@@ -17,8 +17,9 @@ export function calculateKnowledgeFireplaceStrength(knowledgeRows=[],sparks=null
  const sparksKnown=sparks!==null&&sparks!==undefined&&
   Number.isFinite(Number(sparks))&&Number(sparks)>=0;
  const count=sparksKnown?Number(sparks):null;
- const sparkBonus=sparksKnown&&count>0?
-  0.2*Math.log2(count)+Math.log10(count):0;
+ // Toolbox lavaLog uses the game's rounded ln(10) constant.
+ const logCount=Math.log(Math.max(1,count??0));
+ const sparkBonus=0.2*(logCount/Math.log(2))+logCount/2.30259;
  const knowledgeMultiplier=1+knowledgeBonus/100;
  const sparkMultiplier=1+sparkBonus/100;
  return {knowledgeBonus,sparkBonus,knowledgeMultiplier,sparkMultiplier,
@@ -51,7 +52,10 @@ export function calculateKnowledgeCreationExp({
  const pinkMultiplier=lithiumUnlocked?
   (manualLithium?lithiumValue:1+fireplace.strength):1;
  const regular=searedUnlocked?base*globalMultiplier:0;
- const pink=regular*pinkMultiplier;
+ // Preserve the game's evaluation order, including the percent conversion.
+ const fire=manualLithium?pinkMultiplier:1+(100*fireplace.strength)/100;
+ const pink=searedUnlocked&&lithiumUnlocked?
+  base*(thirdMultiplier*fire*knowledgeMultiplier):regular;
  if(![base,thirdMultiplier,knowledgeMultiplier,regular,pink].every(Number.isFinite))
   throw Error("Invalid Knowledge EXP creation multiplier");
  return {
@@ -68,7 +72,6 @@ export function calculateKnowledgeCreationExp({
   sparks:fireplace.sparks,
   manualLithium,
   regular,pink,
-  expAt:(fires,index)=>regular*
-   (Array.isArray(fires)&&fires[index%15]===3?pinkMultiplier:1)
+  expAt:(fires,index)=>Array.isArray(fires)&&fires[index%15]===3?pink:regular
  };
 }
