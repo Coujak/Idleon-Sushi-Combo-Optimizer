@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idleon Sushi Station Lab</title><link rel="icon" type="image/png" sizes="160x160" href="assets/sushi-station-lab-logo.png?v=1"><link rel="apple-touch-icon" href="assets/sushi-station-lab-logo.png?v=1"><link rel="stylesheet" href="styles.css?v=1.51.1"><link rel="stylesheet" href="knowledge-guide.css?v=1"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idleon Sushi Station Lab</title><link rel="icon" type="image/png" sizes="160x160" href="assets/sushi-station-lab-logo.png?v=1"><link rel="apple-touch-icon" href="assets/sushi-station-lab-logo.png?v=1"><link rel="stylesheet" href="styles.css?v=1.51.1"><link rel="stylesheet" href="knowledge-guide.css?v=2"></head>
 <body><main class="shell"><header class="hero"><div class="hero-copy"><div class="eyebrow hero-eyebrow"><span class="eyebrow-dot"></span> IDLEON · SUSHI STATION TOOLKIT</div><h1>Sushi Station <span>Lab</span></h1><p>Your Sushi Station companion: explore your account, plan the next upgrade, study knowledge tiers, and optimize your Combo Meter.</p><div class="hero-chips"><span>✦ Account overview</span><span>↗ Combo Meter planner</span><span>◈ Upgrade & Knowledge guides</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-orbit"></div><img src="assets/sushi-station-lab-logo.png?v=1" alt=""></div></header>
 <nav class="lab-navigation" aria-label="Sushi Station sections" role="tablist">
 <button type="button" class="lab-nav-button" role="tab" data-lab-target="overview" aria-controls="lab-overview" aria-selected="true">Overview</button>
@@ -339,18 +339,26 @@
  <div id="knowledgePlanFeatured" class="hidden"></div>
  <div id="knowledgePlanRotation" class="hidden">
   <div class="lab-kp-section-head"><h3>2 · Knowledge progression</h3><span class="lab-kp-estimate-tag">Estimated</span></div>
-  <p class="hint lab-kp-projection-note">The focused row shows new creations needed for the next level [estimated board fills]. Each refill uses only free slots. Estimates assume pink fireplaces and exclude passive EXP from the creation goal. Cooking rolls can change the route.</p>
-  <div class="lab-kp-progression-controls">
-   <label class="lab-kp-show-zero"><input id="knowledgePlanShowZero" type="checkbox"> Show zero-EXP tiers</label>
-   <div class="lab-kp-exp-legend" aria-label="Knowledge EXP progress colors">
-    <span><i class="is-current"></i> Current</span><span><i class="is-gained"></i> Projected gain</span>
-   </div>
-   <span id="knowledgePlanLevelCount" class="lab-kp-tier-count">—</span>
+  <div class="kg-tools">
+   <label>Find sushi<input id="kgSearch" type="search" autocomplete="off" placeholder="Tier or name" aria-controls="knowledgePlanLevelRows"></label>
+   <label>Sort by<select id="kgSort" aria-controls="knowledgePlanLevelRows">
+    <option value="gain">Active EXP</option><option value="tier">Tier number</option>
+    <option value="eta">Soonest level</option><option value="remaining">Least EXP remaining</option>
+   </select></label>
+   <label class="kg-check"><input id="knowledgePlanShowZero" type="checkbox"> Show tiers with zero active EXP</label>
+   <button type="button" class="button secondary" id="kgReset">Reset filters</button>
   </div>
-  <p id="knowledgePlanLevelEmpty" class="hint hidden">No tiers gain EXP in this preview. Show zero-EXP tiers to see all.</p>
+  <div class="lab-kp-progression-controls">
+   <div class="lab-kp-exp-legend" aria-label="Knowledge EXP progress colors">
+    <span><i class="is-current"></i> Saved EXP</span><span><i class="is-gained"></i> Projected gain</span>
+   </div>
+   <span id="knowledgePlanLevelCount" class="lab-kp-tier-count" aria-live="polite"></span>
+  </div>
+  <p id="knowledgePlanLevelEmpty" class="hint hidden"></p>
   <div class="lab-table-wrap"><table class="lab-data-table lab-kp-progress-table"><thead><tr>
    <th scope="col">Sushi tier</th><th scope="col">Active EXP · simulated</th><th scope="col">Total EXP/hr · est.</th><th scope="col">Next level · est.</th>
   </tr></thead><tbody id="knowledgePlanLevelRows"></tbody></table></div>
+  <p class="hint kg-foot">The focus tier stays first when visible. Time estimates include passive EXP. Creation and fill counts use active EXP with pink fireplaces.</p>
   <div class="lab-kp-section-head"><h3>3 · How to play</h3></div>
   <div id="knowledgeGuide"></div>
  </div>
@@ -500,4 +508,4 @@
  <p id="labKnowledgeEmpty" class="hint lab-empty-state hidden">No Sushi tiers match the selected filters.</p>
  <p class="hint lab-disclaimer">Permanent tier rewards appear beneath each Sushi name. Knowledge Bonus shows the current effect with its value and the projected next-level effect, including the 2× Perfecto effect where unlocked. The original Perfecto icon marks Perfectos; undiscovered tiers show a base Lv 1 preview only. “Ready to level” means imported EXP reaches the next-level requirement, not an automatic level-up. Missing save data remains unavailable.</p>
 </section></div>
-</main><script type="module" src="src/app.js?v=1.52.0"></script></body></html>
+</main><script type="module" src="src/app.js?v=1.52.1"></script></body></html>

@@ -1,3 +1,4 @@
+import {progressRows} from "./knowledge-progress-view.mjs?v=1";
 // Knowledge EXP cycle optimizer UI. The imported save is never mutated.
 // The account-dependent search only runs on an explicit Build button click.
 import {getKnowledgeRows,numberText,projectKnowledgeLevelProgress} from "./lab-model.mjs?v=1.19.15";
@@ -320,13 +321,14 @@ export function initializeKnowledgeLevelingUI(getSave){
   const rows=$("knowledgePlanLevelRows");
   rows.replaceChildren();
   activeExpDisplays.clear();
-  const ordered=p.perTier.slice().sort((a,b)=>a.tier===p.targetTier?-1:b.tier===p.targetTier?1:
-   (b.expPerHour??0)-(a.expPerHour??0)||a.tier-b.tier);
-  const visible=ordered.filter(entry=>
-   entry.tier===p.targetTier||showZero?.checked||entry.expPerCycle>0||entry.passiveExpPerDay>0);
-  const counter=$("knowledgePlanLevelCount");
-  if(counter)counter.textContent=visible.length+" / "+ordered.length+" tiers";
-  $("knowledgePlanLevelEmpty")?.classList.toggle("hidden",visible.length>0);
+  const filters={target:p.targetTier,query:searchInput.value,sort:sortInput.value,showZero:showZero.checked};
+  const visible=progressRows(p.perTier,filters);
+  const hidden=filters.showZero?0:progressRows(p.perTier,{...filters,showZero:true}).length-visible.length;
+  $("knowledgePlanLevelCount").textContent=visible.length+" of "+p.perTier.length+" tiers"+
+   (hidden?" · "+hidden+" with zero active EXP hidden":"");
+  const empty=$("knowledgePlanLevelEmpty");
+  empty.classList.toggle("hidden",visible.length>0);
+  empty.textContent=hidden?"No active EXP for these tiers. Turn on “Show tiers with zero active EXP” to see their passive rates.":"No matching tier. Try a tier number or part of the sushi name.";
   for(const entry of visible){
    const tr=elem("tr");
    if(p.mode==="focused"&&entry.tier===p.targetTier)
@@ -338,6 +340,9 @@ export function initializeKnowledgeLevelingUI(getSave){
    img.onerror=()=>img.remove();
    nameContent.append(img,elem("span","","T"+entry.tier+" · "+entry.name));
    name.append(nameContent);
+   const passiveOnly=!(entry.expPerCycle>0)&&entry.passiveExpPerDay>0;
+   if(entry.tier===p.targetTier)name.append(elem("small","kg-tag","Focus"));
+   if(passiveOnly)name.append(elem("small","kg-tag kg-passive","Passive only"));
    const active=elem("td","lab-kp-active-gain-cell");
    const activeContent=elem("div","lab-kp-active-content");
    const activeHeading=elem("div","lab-kp-active-heading");
@@ -357,9 +362,10 @@ export function initializeKnowledgeLevelingUI(getSave){
     const label=elem("small","lab-kp-tier-exp-current",
      "Current Lv "+entry.level+" · "+compact(entry.xp)+
      " / "+compact(entry.xpReq)+" EXP");
+    label.append(elem("b","kg-pct",initialPct.toFixed(1)+"%"));
     expBar=elem("div","lab-kp-tier-exp-bar");
     expBar.setAttribute("role","progressbar");
-    expBar.setAttribute("aria-label","Imported Knowledge EXP for T"+entry.tier);
+    expBar.setAttribute("aria-label","Projected Knowledge EXP for T"+entry.tier);
     expBar.setAttribute("aria-valuemin","0");
     expBar.setAttribute("aria-valuemax","100");
     expBar.setAttribute("aria-valuenow",String(Math.round(initialPct*10)/10));
@@ -383,9 +389,11 @@ export function initializeKnowledgeLevelingUI(getSave){
    activeExpDisplays.set(entry.tier,{gained,created,expBar,projected,
     levelStatus,focusGoal,
     initialPct,xpReq:entry.xpReq,xp:entry.xp,level:entry.level});
-   const totalRate=elem("td","",rate(entry.expPerHour));
+   const totalRate=elem("td","kg-rate",rate(entry.expPerHour));
+   if(entry.passiveExpPerDay>0)totalRate.append(elem("small","kg-sub",compact(entry.passiveExpPerDay/24)+" passive/hr"));
    totalRate.title="Estimated active EXP/hr plus modeled passive EXP/hr";
-   const nextLevel=elem("td","",formatHours(entry.etaHours));
+   const nextLevel=elem("td","kg-eta",formatHours(entry.etaHours));
+   if(Number.isFinite(entry.remaining))nextLevel.append(elem("small","kg-sub",compact(entry.remaining)+" EXP left"));
    nextLevel.title="Estimated using active and passive EXP rates";
    tr.append(name,active,totalRate,nextLevel);
    rows.append(tr);
@@ -393,10 +401,10 @@ export function initializeKnowledgeLevelingUI(getSave){
   // Project simulated gains while keeping the save bar unchanged.
   for(const [tier,display] of activeExpDisplays){
    const exp=p.expByTier[tier]??0,creations=p.guide.counts[tier];
-   display.gained.textContent=compact(exp);
+   display.gained.textContent=exp>0?"+"+compact(exp):"0 active EXP";
    display.gained.classList.toggle("is-empty",exp===0);
    display.created.textContent=creations?
-    creations+" creation"+(creations===1?"":"s")+
+    number(creations)+" creation"+(creations===1?"":"s")+
     " · avg "+compact(exp/creations)+" EXP each":"";
    if(display.expBar&&display.projected){
     const projection=projectKnowledgeLevelProgress(display.level,display.xp,exp);
@@ -427,7 +435,16 @@ export function initializeKnowledgeLevelingUI(getSave){
    }
   }
  }
- showZero.addEventListener("change",()=>{if(result)showProgress(result);});
+ const searchInput=$("kgSearch"),sortInput=$("kgSort");
+ const redraw=()=>{if(result)showProgress(result);};
+ const resetFilters=()=>{
+  searchInput.value="";sortInput.value="gain";showZero.checked=false;
+  redraw();
+ };
+ searchInput.addEventListener("input",redraw);
+ sortInput.addEventListener("change",redraw);
+ showZero.addEventListener("change",redraw);
+ $("kgReset").addEventListener("click",resetFilters);
  const clearAndPrompt=()=>{
   release();updateTargets();
   build.disabled=!getSave();
@@ -469,7 +486,7 @@ export function initializeKnowledgeLevelingUI(getSave){
     if(!plan.available){status.textContent=plan.reason;return;}
 
     result=plan;
-    renderSummary(plan);showProgress(plan);renderGuide(plan);renderPassive(plan);
+    renderSummary(plan);resetFilters();renderGuide(plan);renderPassive(plan);
     replay.classList.remove("hidden");
     status.textContent=plan.completed?"Plan ready · next Knowledge level":"Estimated from "+plan.roundsCompleted+" fills";
    };
