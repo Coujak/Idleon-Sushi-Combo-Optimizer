@@ -1,3 +1,5 @@
+import {pepperProfile} from "./perfecto-strategy.mjs?v=1.54.0";
+import {calculateKnowledgeCreationExp} from "./knowledge-creation-exp.mjs?v=1.0.2";
 // Account-effect previews for a Sushi Doubler. Flip only the selected
 // Spelunk[52] assignment in two shallow-copied scenarios; keep every other
 // upgrade, board tile and modifier exactly as found in the imported save.
@@ -7,7 +9,7 @@ import {progressionGoalMetric} from "./progression-goal-impact.mjs?v=1.17.1";
 import {formatGameQuantity,parseGameQuantity} from "./progression-calibration.mjs?v=1.17.1";
 
 const finite=v=>typeof v==="number"&&Number.isFinite(v);
-const pct=v=>finite(v)?v.toLocaleString("en-US",{maximumFractionDigits:2})+"%":"Unavailable";
+const pct=v=>finite(v)?v.toLocaleString("en-US",{maximumFractionDigits:v<60&&v>59.99?6:2})+"%":"Unavailable";
 const qualified=(value,suffix)=>finite(value)&&value>=0?
  formatGameQuantity(value)+suffix:"Unavailable";
 
@@ -20,31 +22,27 @@ function withDoubler(save,id,active){
  spelunk[52]=active?[...other,id]:other;
  return {...save,spelunk};
 }
-function bonusById(save){
- const map=new Map(getUpgradeRows(save).map(u=>[u.id,u.rawBonus]));
- return id=>Math.max(0,map.get(id)??0);
-}
-function createdSushiKnowledgeExp(save){
- const get=bonusById(save);
- const knowledge=getKnowledgeRows(save).filter(k=>k.discovered&&k.category===1)
-  .reduce((sum,k)=>sum+(finite(k.bonus)?k.bonus:0),0);
- // SushiStuff upgrade 37's panel formula is 1 + UpgradeQTY / 10,
- // multiplied by the known global Knowledge EXP bonuses.
- return (1+get(37)/10)*(1+(knowledge+get(38))/100);
-}
-function metric(save,goal){
+function metric(save,goal,gridMultiplier){
  if(goal==="knowledge"){
-  const value=createdSushiKnowledgeExp(save);
-  return {value,label:"Knowledge EXP per created Sushi",
+  const fires=save.fires??save.sushi?.[3]??[];
+  const lithiumUnlocked=Number(save.sushi?.[2]?.[26])>0;
+  const xp=calculateKnowledgeCreationExp({upgradeRows:getUpgradeRows(save),
+   knowledgeRows:getKnowledgeRows(save),lithiumUnlocked,sparks:save.sushi?.[4]?.[2]});
+  const active=fires.filter((_,i)=>!save.slots?.length||save.slots.some((s,j)=>j%15===i&&s>=0));
+  const pink=lithiumUnlocked&&active.length>0&&active.every(f=>f===3);
+  const mixed=lithiumUnlocked&&!pink&&active.some(f=>f===3);
+  const value=pink?xp.pink:xp.regular;
+  return {value,pink:xp.pink,label:"Knowledge EXP per created Sushi"+(pink?" · pink":mixed?" · regular":""),
    display:qualified(value," EXP / Sushi"),estimated:true,
-   note:"Partial model: newly created Sushi and known global Knowledge EXP bonuses. Plate, fireplace and other account modifiers are not included."};
+   note:"Partial model · 2nd Degree sets base EXP. 3rd Degree multiplies the Knowledge bonus."+
+    (mixed?" Pink columns give "+qualified(xp.pink," EXP / Sushi")+" in this scenario.":pink?" Includes Lithium and fireplace strength.":"")+
+    (Number(save.sushi?.[2]?.[13])>0?"":" Requires Seared Knowledge.")};
  }
  if(goal==="perfecto"){
-  const quantity=bonusById(save)(21);
-  const value=Math.max(0,Math.min(100,quantity));
-  return {value,label:"Free Shaker-use chance",
-   display:pct(value),estimated:false,
-   note:"This is the chance of a free Shaker use, not the chance that a Sushi becomes Perfecto. The effect also applies to non-Pepper Shakers."};
+  const profile=pepperProfile(save,getKnowledgeRows(save),getUpgradeRows(save),gridMultiplier);
+  const value=100*profile.free;
+  return {value,profile,label:"Free Shaker-use chance",display:pct(value),estimated:!profile.confirmed,
+   note:"This is the chance of a free Shaker use, not the chance that a Sushi becomes Perfecto."};
  }
  const m=progressionGoalMetric(save,goal);
  return {value:m.value,label:m.label,display:m.display,estimated:m.estimated,note:m.note};
@@ -92,6 +90,8 @@ function gainRanking(goal,upgrade,no,yes){
  }
  if(goal==="perfecto"){
   const points=Math.max(0,yes.value-no.value);
+  if(no.value>=60)return {gainScore:0,gainText:"No gain · already at the 60% cap",gainRankable:true};
+  if(yes.profile.raw>60)return {gainScore:points,gainText:"+"+fmtGain(points)+" percentage points · capped at 60%",gainRankable:true};
   return {gainScore:points,gainText:"+"+fmtGain(points)+" percentage points free-use chance",gainRankable:true};
  }
  if(no.value<=0){
@@ -102,19 +102,19 @@ function gainRanking(goal,upgrade,no,yes){
  return {gainScore:gain,gainText:"≈+"+fmtGain(gain)+"% "+names[goal],gainRankable:true};
 }
 
-export function getDoublerAccountImpact(save,upgrade,{readings={}}={}){
+export function getDoublerAccountImpact(save,upgrade,{readings={},gridMultiplier=null}={}){
  if(!save||!upgrade||!Array.isArray(save.spelunk?.[52]))return null;
  const id=upgrade.id;
  // If an upgrade ever maps to several categories, display the same category
  // selected in the advisor rather than comparing unrelated totals.
  const goal=upgrade.goals?.[0];
  if(!goal||!Object.prototype.hasOwnProperty.call(names,goal))return null;
- const no=metric(withDoubler(save,id,false),goal);
- const yes=metric(withDoubler(save,id,true),goal);
- const baseline=metric(save,goal);
+ const no=metric(withDoubler(save,id,false),goal,gridMultiplier);
+ const yes=metric(withDoubler(save,id,true),goal,gridMultiplier);
+ const baseline=upgrade.doubled?yes:no;
  let without=no.display,withDoublerDisplay=yes.display;
  let basis=no.estimated||yes.estimated?"Modeled / partial":"Modeled";
- let label=names[goal];
+ let label=goal==="knowledge"?no.label:names[goal];
  const measured=units[goal]?parseGameQuantity(readings?.[goal]):null;
  if(measured!==null&&finite(baseline.value)&&baseline.value>0&&
   finite(no.value)&&finite(yes.value)){
@@ -129,11 +129,24 @@ export function getDoublerAccountImpact(save,upgrade,{readings={}}={}){
   basis="Partial multiplier · Bucks/hr unavailable";
  }
  const extra=incidental[goal]?.[id];
- const note=(extra?extra+" ":"")+(measured!==null&&units[goal]?
+ let note=(extra?extra+" ":"")+(measured!==null&&units[goal]?
   "Scaled from your entered current in-game rate using the modeled relative change. Other bonuses may affect the real result.":
   no.note);
+ let cappedWithout=false;
+ if(goal==="perfecto"){
+  const f=no.profile;
+  cappedWithout=no.value>=60;
+  basis=cappedWithout?"60% cap confirmed":no.estimated?"Minimum known chance":"Account chance";
+  note+=" Without the Doubler, Bottomless contributes "+pct(f.bottom)+
+   ", Knowledge "+pct(f.knowledge)+" and Shakin’ It "+pct(f.research)+
+   ". Total before the cap is "+pct(f.raw)+" without and "+pct(yes.profile.raw)+" with.";
+  if(!cappedWithout&&no.estimated)note+=" Unconfirmed grid bonuses can reduce the remaining gain.";
+ }
+ if(goal==="knowledge"&&no.label.includes("regular")){
+  note="Regular column values above. Pink columns give "+qualified(no.pink," EXP / Sushi")+" without and "+qualified(yes.pink," EXP / Sushi")+" with the Doubler.";
+ }
  const ranking=gainRanking(goal,upgrade,no,yes);
- return {goal,label,basis,without,withDoubler:withDoublerDisplay,
+ return {goal,label,basis,cappedWithout,profile:no.profile,without,withDoubler:withDoublerDisplay,
   current:upgrade.doubled?withDoublerDisplay:without,note,
   currentSide:upgrade.doubled?"with":"without",...ranking};
 }

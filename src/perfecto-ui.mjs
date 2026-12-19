@@ -1,10 +1,10 @@
-import {shapes,routeReplay,splitForecast} from "./perfecto-strategy.mjs?v=1.53.1";
+import {shapes,routeReplay,splitForecast} from "./perfecto-strategy.mjs?v=1.54.0";
 // Perfecto Planner presentation. Only actionable target/protection controls remain.
 // The optimizer chooses its own final copy count and prepared arrangement.
 import {sushiTierIconPath} from "./sushi-reference.mjs?v=1.16.6";
 import {PLANNER_SUBTABS,PLANNER_TAB_KEY,readSubtab,rememberSubtab} from "./navigation-preferences.mjs?v=1.0.0";
 import {numberText} from "./lab-model.mjs?v=1.19.13";
-import {availablePerfectoTargets,getPerfectoPlanner,perfectoKnowledgeMilestones} from "./perfecto-planner.mjs?v=1.53.1";
+import {availablePerfectoTargets,getPerfectoPlanner,perfectoKnowledgeMilestones} from "./perfecto-planner.mjs?v=1.54.0";
 import {perfectoRecipeStages,perfectoFinalMergeIndex,perfectoRecipeIntegrity} from "./perfecto-recipe-guide.mjs?v=1.23.0";
 import {createPerfectoInPlaceReplay} from "./perfecto-in-place-replay.mjs?v=1.53.1";
 import {perfectoWindAnimationFrames} from "./perfecto-wind-animation.mjs?v=1.31.0";
@@ -130,7 +130,7 @@ export function initializePerfectoUI(getSave){
   text("ppTime",!f.unlocked||r.supply.days==null?"No daily projection":display(r.supply.days)+" daily resets on average after preparation, including stored Pepper");
   text("ppMarginal",r.marginal==null?"—":display(r.marginal)+" Pepper");
   text("ppAny",f.unlocked?percent(r.anyStack):"Locked");
-  text("ppBreakdown","Bottomless "+pc(f.bottom)+(f.doubled?" (doubled)":"")+" + Knowledge "+pc(f.knowledge)+" + Shakin’ It Lv "+f.level+" ("+(shapes[f.shape]||"no shape")+") "+pc(f.research)+" = "+pc(f.raw)+" before the cap. "+(grid.value===""?"Using a minimum 1× global grid multiplier. Enter your actual multiplier for finer estimates.":"Using your entered grid multiplier."));
+  text("ppBreakdown","Bottomless "+pc(f.bottom)+(f.doubled?" (doubled)":"")+" + Knowledge "+pc(f.knowledge)+" + Shakin’ It Lv "+f.level+" ("+(shapes[f.shape]||"no shape")+") "+pc(f.research)+" = "+pc(f.raw)+" before the cap. "+(f.manual?"Using your entered grid multiplier.":"Imported grid estimate "+Number(f.factor.toFixed(4))+"×. Enter a different multiplier if needed."));
   text("ppAdvice",f.doubled&&f.withoutDoubler>=60?"You can move this Doubler. Without it you still have "+pc(f.withoutDoubler)+" before the 60% cap."+(f.withoutDoubler-f.research>=60?" Even without Research, "+pc(f.withoutDoubler-f.research)+" is enough.":""):f.free>=.6?"At the cap. No stronger shape is needed.":under?"Free-use and stored odds are lower bounds until you confirm the global grid multiplier.":"A stronger shape can help only up to 60%.");
   shape.onchange=()=>{
    const gain=f.shapeGain[Number(shape.value)];

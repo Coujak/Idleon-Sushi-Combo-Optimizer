@@ -1,4 +1,4 @@
-import {pepperProfile,pepperSupply,cookProfile,importedRoute} from "./perfecto-strategy.mjs?v=1.53.1";
+import {pepperProfile,pepperSupply,cookProfile,importedRoute} from "./perfecto-strategy.mjs?v=1.54.0";
 // Perfecto probability and automatic buildable-board plan.
 // This planner does not depend on the user's time, pace, or desired copy count.
 import {getKnowledgeRows,getSushiSnapshot,getUpgradeRows} from "./lab-model.mjs?v=1.16.6";

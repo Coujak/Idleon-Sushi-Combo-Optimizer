@@ -10,13 +10,16 @@ export function pepperProfile(save,rows,upgrades,gridMultiplier){
  const knowledge=rows.filter(k=>k.category===5&&k.discovered).reduce((a,k)=>a+(k.bonus||0),0);
  const level=Math.min(2,Math.max(0,Number(save.research?.[0]?.[188])||0));
  const shape=Number(save.research?.[1]?.[188]??-1);
- const factor=Number(gridMultiplier)>=1?Number(gridMultiplier):1;
+ const manual=Number.isFinite(Number(gridMultiplier))&&Number(gridMultiplier)>=1;
+ const imported=Number(save.sushiCurrencyExternal?.researchAllmulti);
+ const factor=manual?Number(gridMultiplier):Number.isFinite(imported)?Math.max(1,imported):1;
  const research=level*(1+(boosts[shape]||0)/100)*factor;
  const raw=bottom+knowledge+research,free=cap(raw)/100;
  const withoutDoubler=raw-(b?.doubled?bottom/2:0);
  const shapeGain=boosts.map(v=>cap(bottom+knowledge+level*(1+v/100)*factor)-cap(raw));
- return {bottom,knowledge,level,shape,research,raw,free,withoutDoubler,shapeGain,
-  doubled:!!b?.doubled,confirmed:Number(gridMultiplier)>=1||free>=.6||level===0&&save.research?.[0]?.[188]===0,
+ return {bottom,knowledge,level,shape,research,raw,free,withoutDoubler,shapeGain,factor,manual,
+  doubled:!!b?.doubled,confirmed:free>=.6||save.research?.[0]?.[188]===0||
+   (save.research?.[1]?.[188]!=null&&level>0&&(manual||save.sushiCurrencyExternal?.complete===true&&imported>=1)),
   daily:save.research?.[0]?.[188]!=null?1+level:null,unlocked:Number(save.sushi?.[2]?.[18])>0};
 }
 // A failed free use returns to precisely the same state.

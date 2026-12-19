@@ -2,7 +2,7 @@
 // Each focus shows exactly the upgrades eligible for that effect category.
 // Owned Doubler counts affect assignment actions, never the number of options.
 import {getUpgradeRows,getSushiDoublerCounts,numberText} from "./lab-model.mjs?v=1.19.13";
-import {getDoublerAccountImpact} from "./doubler-stat-impact.mjs?v=1.3.2";
+import {getDoublerAccountImpact} from "./doubler-stat-impact.mjs?v=1.54.0";
 
 export const DOUBLER_FOCUS_OPTIONS=[
  {value:"knowledge",label:"Knowledge EXP"},
@@ -72,7 +72,7 @@ export const DOUBLER_SORT_OPTIONS=[
  {value:"shop",label:"Upgrade catalog order"}
 ];
 
-export function getDoublerPlacementPlan(save,goal="knowledge",{sort="best"}={}){
+export function getDoublerPlacementPlan(save,goal="knowledge",{sort="best",gridMultiplier=null,readings={}}={}){
  if(!save)return null;
  // Each tag filters an independent category. Combine only the matching
  // upgrade lists; never turn this into a mixed-effect scoring category.
@@ -92,10 +92,19 @@ export function getDoublerPlacementPlan(save,goal="knowledge",{sort="best"}={}){
  // Score by the actual modeled effect of switching this single Doubler,
  // holding all other assignments fixed. A raw percentage on one upgrade
  // cannot be compared with an unrelated upgrade's raw bonus.
- const upgrades=getUpgradeRows(save)
+ const all=getUpgradeRows(save);
+ const shaker=all.find(u=>u.id===21);
+ const impacts=new Map();
+ const impactFor=u=>{
+  if(!impacts.has(u.id))impacts.set(u.id,getDoublerAccountImpact(save,u,{gridMultiplier,readings}));
+  return impacts.get(u.id);
+ };
+ const shakerImpact=shaker?.doubled?impactFor(shaker):null;
+ const release=shakerImpact?.cappedWithout?shakerImpact:null;
+ const upgrades=all
   .filter(u=>u.doublerEligible&&u.maxLevel>0&&goals.some(id=>u.goals.includes(id)))
   .map(u=>{
-   const impact=getDoublerAccountImpact(save,u);
+   const impact=impactFor(u);
    return {...u,impact,gainScore:impact?.gainScore??null,
     gainText:impact?.gainText??"Gain unavailable",
     gainRankable:impact?.gainRankable===true};
@@ -131,11 +140,15 @@ export function getDoublerPlacementPlan(save,goal="knowledge",{sort="best"}={}){
  const prioritized=ranked.map(u=>{
   let status;
   if(u.level<=0)status="Level first";
+  else if(u.impact?.cappedWithout)status=u.doubled?"Reassign":"Skip";
   else if(u.doubled)status="Keep";
   else if(unusedGuaranteed===null)status="Check availability";
   else if(unusedGuaranteed>0){status="Use available";unusedGuaranteed--;}
   else status=counts.exact?"Reassign needed":"Check / reassign";
-  const reason=explanations[u.id]??(
+  const reason=u.impact?.cappedWithout?
+   (u.doubled?"Reassign this Doubler. Removing it keeps the full 60% free-use chance.":
+    "Skip this upgrade. Your free-use chance is already capped without a Doubler."):
+   explanations[u.id]??(
    "Doubling this upgrade increases its level-scaled effect. Compare its benefit "+
    "with your other placements before moving a Doubler."
   );
@@ -151,9 +164,21 @@ export function getDoublerPlacementPlan(save,goal="knowledge",{sort="best"}={}){
   if(displaySort==="level")return b.level-a.level||modeledOrder(a,b);
   return a.shop-b.shop||a.id-b.id;
  });
- return {ready:true,goal,goals,sort:displaySort,counts,recommendations,
+ // These are alternatives for the same assignment. Never count a placed
+ // Doubler as available, and never compare unlike goals by raw percentages.
+ const alternatives=[];
+ if(release){
+  for(const category of DOUBLER_FOCUS_OPTIONS){
+   const candidates=all.filter(u=>u.doublerEligible&&!u.doubled&&u.level>0&&u.goals.includes(category.value))
+    .map(u=>({upgrade:u,impact:impactFor(u)}))
+    .filter(x=>x.impact?.gainRankable&&x.impact.gainScore>0)
+    .sort((a,b)=>b.impact.gainScore-a.impact.gainScore);
+   if(candidates.length)alternatives.push({...candidates[0],category});
+  }
+ }
+ return {ready:true,goal,goals,sort:displaySort,counts,recommendations,release,alternatives,
   totalOptions:recommendations.length,
-  actionable:recommendations.filter(u=>u.level>0).length,
+  actionable:recommendations.filter(u=>u.level>0&&u.status!=="Skip").length,
   changes:recommendations.filter(u=>u.status==="Use available").length,
   availabilityKnown:counts.available!==null};
 }

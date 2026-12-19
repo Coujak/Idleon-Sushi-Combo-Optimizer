@@ -6,15 +6,15 @@ import {KNOWLEDGE_SORT_OPTIONS,KNOWLEDGE_STATUS_OPTIONS,filterKnowledgeRows,know
  KNOWLEDGE_PREFERENCES_KEY,normalizeKnowledgePreferences,nextKnowledgeHeaderSort,knowledgeCheckpoint}
  from "./knowledge-view.mjs?v=1.0.2";
 import {describeKnowledgeBonus,formatKnowledgeBonusValue} from "./knowledge-bonus-format.mjs?v=1.0.2";
-import {initializePerfectoUI} from "./perfecto-ui.mjs?v=1.53.1";
+import {initializePerfectoUI} from "./perfecto-ui.mjs?v=1.54.0";
 import {initializeKnowledgeLevelingUI} from "./knowledge-leveling-ui.mjs?v=1.53.1";
 import {CATALOG_SORT_OPTIONS,CATALOG_STATUS_OPTIONS,upgradeSummary,readableUpgradeDescription,upgradeDescriptionSegments,catalogHasVariableValues,filterSortCatalog,upgradeCatalogDollarValue} from "./upgrade-catalog.mjs?v=1.16.9";
 import {ADVISOR_GOALS,numberText,getSushiSnapshot,getUpgradeRows,
  getKnowledgeRows,advisorUpgrades,getSushiDoublerCounts,sushiUpgradeExtraText,upgradeAffordability} from "./lab-model.mjs?v=1.19.15";
 import {getSushiDashboardMetrics} from "./dashboard-metrics.mjs?v=1.0.2";
 import {getProgressionAdvice,PROGRESSION_SORT_OPTIONS,PROGRESSION_FILTER_OPTIONS} from "./progression-advisor.mjs?v=1.17.3";
-import {DOUBLER_FOCUS_OPTIONS,DOUBLER_SORT_OPTIONS,getDoublerPlacementPlan,getDoublerValueComparison} from "./doubler-advisor.mjs?v=1.5.2";
-import {getDoublerAccountImpact} from "./doubler-stat-impact.mjs?v=1.3.2";
+import {DOUBLER_FOCUS_OPTIONS,DOUBLER_SORT_OPTIONS,getDoublerPlacementPlan,getDoublerValueComparison} from "./doubler-advisor.mjs?v=1.54.0";
+import {getDoublerAccountImpact} from "./doubler-stat-impact.mjs?v=1.54.0";
 import {buildProgressionPurchasePlan,groupProgressionPurchases} from "./progression-roadmap.mjs?v=1.17.4";
 import {parseGameQuantity} from "./progression-calibration.mjs?v=1.17.1";
 import {overviewTierProgress,importAgeText} from "./overview-helpers.mjs?v=1.19.9";
@@ -155,6 +155,7 @@ export function initializeSushiLab(getSave){
  const doublerTags=$("labDoublerTags"),doublerAdd=$("labDoublerAddCategory");
  const doublerMenu=$("labDoublerCategoryMenu"),doublerHideInput=$("labDoublerHideDoubled");
  const doublerSortInput=$("labDoublerSort");
+ $("ppGrid")?.addEventListener("change",()=>{renderDoubler();});
  for(const item of DOUBLER_SORT_OPTIONS)doublerSortInput.append(new Option(item.label,item.value));
  doublerSortInput.value=doublerSort;
  doublerSortInput.addEventListener("change",()=>{doublerSort=doublerSortInput.value;renderDoubler();});
@@ -924,7 +925,9 @@ export function initializeSushiLab(getSave){
    addText(feature,"hint","Import a full game save JSON to see Doubler advice for your selected categories.");
    return;
   }
-  const plan=getDoublerPlacementPlan(save(),doublerGoals,{sort:doublerSort});
+  const readings=Object.fromEntries(Object.entries(measuredInputs).map(([key,input])=>[key,input.value.trim()]));
+  const plan=getDoublerPlacementPlan(save(),doublerGoals,{sort:doublerSort,
+   gridMultiplier:Number($("ppGrid")?.value),readings});
   if(!plan?.ready){
    addText(feature,"hint",plan?.reason??"Doubler information is unavailable.");
    return;
@@ -932,7 +935,7 @@ export function initializeSushiLab(getSave){
   const visible=plan.recommendations.filter(u=>!doublerHideDoubled||!u.doubled);
   const overview=el("div","lab-doubler-summary"),counts=plan.counts;
   const assigned=counts.used===null?"Unknown":fmt(counts.used);
-  const available=counts.available===null?"Unknown":
+  const available=counts.available===null||(!counts.exact&&counts.available===0)?"Unknown":
    (counts.exact?fmt(counts.available):"≥"+fmt(counts.available));
   const focusNames=doublerGoals.map(id=>DOUBLER_FOCUS_OPTIONS.find(x=>x.value===id)?.label??id);
   const countText=(visible.length===plan.totalOptions?fmt(plan.totalOptions):
@@ -943,6 +946,29 @@ export function initializeSushiLab(getSave){
   if(!counts.exact)overview.title=
    "Available is a lower bound from Menagerie boosts. Bundles and companions may grant additional Doublers.";
   feature.append(overview);
+  if(plan.release){
+   const notice=el("section","da-release");
+   const profile=plan.release.profile;
+   const base=profile.bottom+profile.knowledge;
+   const amount=x=>Number(x.toFixed(3))+"%";
+   notice.append(el("strong","","Bottomless Shakers · Doubler adds no free uses"),
+    el("p","","Without the Doubler you have "+amount(profile.bottom)+" from the upgrade and "+
+     amount(profile.knowledge)+" from Knowledge. "+(base>=60?
+      "That already reaches the 60% cap before Shakin’ It.":
+      "Shakin’ It adds "+amount(profile.research)+", reaching the 60% cap.")));
+   if(plan.alternatives.length){
+    notice.append(el("small","","If you reassign it, choose one of these alternatives by goal. The Doubler is still assigned in your save."));
+    const list=el("div","da-choices");
+    for(const {category,upgrade,impact} of plan.alternatives){
+     const item=el("div","da-choice");
+     item.append(el("small","",category.label),el("strong","",upgrade.name),
+      el("span","",impact.gainText));
+     list.append(item);
+    }
+    notice.append(list);
+   }
+   feature.append(notice);
+  }
   addText(feature,"hint",
    "Best modeled gain ranks upgrades within each selected category; category tags stay in your chosen order. "+
    "Per-use effects cannot be ranked by the passive hourly stat and appear after comparable upgrades. "+
@@ -954,10 +980,8 @@ export function initializeSushiLab(getSave){
    return;
   }
   const grid=el("div","lab-doubler-plan-grid");
-  const readings=Object.fromEntries(Object.entries(measuredInputs).map(([key,input])=>
-   [key,input.value.trim()]));
   for(const u of visible){
-   const isAction=u.status!=="Keep"&&u.status!=="Level first";
+   const isAction=!["Keep","Level first","Skip"].includes(u.status);
    const card=el("article","lab-doubler-plan-card"+(u.doubled?" is-doubled":isAction?" is-change":""));
    const head=el("div","lab-doubler-plan-head");
    const identity=el("div","lab-doubler-plan-identity");
@@ -972,7 +996,11 @@ export function initializeSushiLab(getSave){
    const badge=el("span","lab-doubler-plan-status"+(u.doubled?" is-doubled":""),null);
    if(u.doubled)badge.append(doublerIcon("lab-doubler-plan-icon"));
    badge.append(el("span","",status));
-   if(!u.doubled&&u.level>0&&u.status!=="Use available"){
+   if(u.impact?.cappedWithout){
+    badge.lastElementChild.textContent=u.doubled?"×2 · Reassign":"Skip · capped";
+    card.classList.add("da-capped");
+   }
+   if(!u.doubled&&u.level>0&&u.status!=="Use available"&&u.status!=="Skip"){
     badge.title=counts.exact?"All known Doublers are assigned. Move one if you want to double this upgrade.":
      "Your save cannot confirm an unused Doubler. Check in-game before reassigning one.";
    }
@@ -982,7 +1010,11 @@ export function initializeSushiLab(getSave){
     el("strong","",u.gainText));
    card.append(head,benefit,el("p","lab-doubler-plan-reason",u.reason));
    const value=getDoublerValueComparison(u);
-   const impact=getDoublerAccountImpact(save(),u,{readings});
+   if(u.id===21){
+    value.label="Bottomless Shakers alone";
+    value.note="The account figures include Knowledge, Shakin’ It and the 60% cap.";
+   }
+   const impact=u.impact??getDoublerAccountImpact(save(),u,{readings});
    const values=el("div","lab-doubler-values");
    for(const option of [
     {label:"Without Doubler",amount:value.normal,active:!u.doubled,

@@ -105,7 +105,7 @@ test("Doubler Advisor provides removable tags, a plus-menu, and a hide-doubled c
   assert.equal(html.split('id="'+id+'"').length-1,1);
  assert.ok(!html.includes('id="labDoublerGoal"'));
  assert.ok(ui.includes('doublerGoals=["knowledge"]'));
- assert.ok(ui.includes('getDoublerPlacementPlan(save(),doublerGoals,{sort:doublerSort})'));
+ assert.match(ui,/getDoublerPlacementPlan\(save\(\),doublerGoals,\{sort:doublerSort,\s*gridMultiplier:Number\(\$\("ppGrid"\)\?\.value\),readings\}\)/);
  assert.ok(ui.includes('doublerGoals=[...doublerGoals,option.value]'));
  assert.ok(ui.includes('doublerGoals=doublerGoals.filter(value=>value!==id)'));
  assert.ok(ui.includes('visible=plan.recommendations.filter(u=>!doublerHideDoubled||!u.doubled)'));
@@ -222,4 +222,56 @@ test("Doubler sort selector and gain summaries are visible alongside tag filters
  assert.ok(ui.includes('u.gainRankable'));
  assert.ok(css.includes(".lab-doubler-sort-field{"));
  assert.ok(css.includes(".lab-doubler-gain{"));
+});
+
+test("An active capped Doubler can move, but is not an unused ticket",()=>{
+ const save=scenario({owned:5});
+ save.sushi[5].fill(1);
+ save.sushi[7].fill(34);
+ save.research=[{188:2},{188:-1}];
+ const before=JSON.stringify(save);
+ const p=getDoublerPlacementPlan(save,"perfecto");
+ const u=p.recommendations[0];
+ assert.equal(u.status,"Reassign");
+ assert.equal(u.gainScore,0);
+ assert.equal(u.impact.without,"60%");
+ assert.equal(u.impact.withDoubler,"60%");
+ assert.equal(p.counts.available,0);
+ assert.equal(p.changes,0);
+ assert.ok(p.alternatives.length>0);
+ assert.ok(p.alternatives.every(x=>!x.upgrade.doubled&&x.impact.gainScore>0));
+ assert.ok(getDoublerPlacementPlan(save,"knowledge").release);
+ assert.equal(JSON.stringify(save),before);
+ save.spelunk[52]=save.spelunk[52].filter(x=>x!==21);
+ const q=getDoublerPlacementPlan(save,["perfecto","discount"]);
+ assert.equal(q.recommendations[0].status,"Skip");
+ assert.equal(q.recommendations[1].status,"Use available");
+ assert.equal(q.release,null);
+});
+test("Research shape and global multiplier clip the final portion of free-use gain",()=>{
+ const save=scenario({levels:{21:20}});
+ save.sushi[5].fill(1);
+ save.sushi[7].fill(22);
+ save.research=[{188:2},{188:9}];
+ save.sushiCurrencyExternal={researchAllmulti:1.25,complete:true};
+ const p=getDoublerPlacementPlan(save,"perfecto");
+ const row=p.recommendations[0];
+ assert.equal(row.impact.profile.research,4);
+ assert.equal(row.status,"Keep");
+ assert.ok(row.gainScore>0&&row.gainScore<20);
+ assert.ok(Math.abs(row.gainScore-(60-row.impact.profile.raw))<1e-9);
+ const q=getDoublerPlacementPlan(save,"perfecto",{gridMultiplier:2});
+ assert.equal(q.recommendations[0].impact.profile.research,6.4);
+ assert.equal(q.recommendations[0].status,"Reassign");
+});
+test("Pink Knowledge gain multiplies Searing and Knowledge separately",()=>{
+ const save=scenario({levels:{13:1,26:1}});
+ save.sushi[7][1]=10;
+ save.fires=Array(15).fill(3);
+ save.sushi[4][2]=1;
+ const u=getDoublerPlacementPlan(save,"knowledge").recommendations.find(x=>x.id===38);
+ assert.ok(Math.abs(u.gainScore-50)<1e-9);
+ assert.match(u.impact.label,/pink/);
+ assert.equal(u.impact.without,"43.44 EXP / Sushi");
+ assert.equal(u.impact.withDoubler,"65.16 EXP / Sushi");
 });
