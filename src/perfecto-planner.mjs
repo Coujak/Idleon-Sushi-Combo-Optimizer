@@ -1,9 +1,10 @@
+import {pepperProfile,pepperSupply,cookProfile,importedRoute} from "./perfecto-strategy.mjs?v=1.53.0";
 // Perfecto probability and automatic buildable-board plan.
 // This planner does not depend on the user's time, pace, or desired copy count.
 import {getKnowledgeRows,getSushiSnapshot,getUpgradeRows} from "./lab-model.mjs?v=1.16.6";
-import {estimateSushiFuelEconomy,sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.16.6";
-import {searchPerfectoBoard} from "./perfecto-wind-search.mjs?v=1.36.0";
-export {sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.15.1";
+import {estimateSushiFuelEconomy,sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.53.0";
+import {searchPerfectoBoard} from "./perfecto-wind-search.mjs?v=1.53.0";
+export {sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.53.0";
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const finite=x=>Number.isFinite(Number(x))?Number(x):0;
@@ -159,9 +160,16 @@ function getSearch(save,target,cookTierOverride=null,scenario="account"){
   observedCookTier:effective,modeledCapacity:modeled.capacity,
   correctedCapacity:modeled.capacity<sushiDirectCookFuel(effective)
  }:modeled):null;
+ const cook=cookProfile(getKnowledgeRows(save),getUpgradeRows(save));
+ if(economy){
+  economy.requestLimit=economy.maxCookTier;
+  economy.guaranteed=cook.guaranteed;
+  economy.maxCookTier+=cook.guaranteed;
+ }
  const run=searchPerfectoBoard(save,target,economy,{certifiedOnly:true,
   supportMode:"staircase"});
- const result={economy,run,observedCookTier:effective,
+ run.offset=cook.guaranteed;
+ const result={economy,run,cook,observedCookTier:effective,
   suggestedCookTier:modeled?.maxCookTier??null,scenario};
  byTarget.set(key,result);
  if(byTarget.size>35)byTarget.delete(byTarget.keys().next().value);
@@ -209,15 +217,15 @@ function visualBoard(save,tier,run){
 export function perfectoPreparationEconomy(run,economy){
  const proof=run?.certificate;
  const sourceTier=run?.sourceTier??null;
- const cost=sushiDirectCookFuel(sourceTier);
- const targetFuel=Number(proof?.estimatedFuel);
+ const cost=sushiDirectCookFuel(sourceTier-(economy?.guaranteed||0));
+ const targetFuel=Number(run?.frames?run.spent:proof?.estimatedFuel);
  const supportFuel=Number(proof?.supportingFuel??0);
  const totalFuel=Number.isFinite(targetFuel)&&targetFuel>=0&&
   Number.isFinite(supportFuel)&&supportFuel>=0?targetFuel+supportFuel:null;
  const fuelRate=Number(economy?.generationPerHour);
  return {
   sourceTier,costPerCook:cost,
-  maxDirectTier:economy?.maxCookTier??null,
+  maxDirectTier:economy?.requestLimit??economy?.maxCookTier??null,
   fuelCapacity:economy?.capacity??null,
   generationPerHour:Number.isFinite(fuelRate)&&fuelRate>0?fuelRate:null,
   totalFuel,
@@ -233,7 +241,7 @@ export function perfectoPreparationEconomy(run,economy){
 export function perfectoBoardPlan(save,tier,options={}){
  return getPerfectoPlanner(save,{...options,tier}).plan??null;
 }
-export function getPerfectoPlanner(save,{tier=null,cookTier=null}={}){
+export function getPerfectoPlanner(save,{tier=null,cookTier=null,strategy="maximum",gridMultiplier=null,protectMissing=true}={}){
  const knowledge=getKnowledgeRows(save);
  const next=chooseNextPerfectoTier(save);
  const requested=Number(tier);
@@ -244,12 +252,57 @@ export function getPerfectoPlanner(save,{tier=null,cookTier=null}={}){
  if(!save||!target)return {target:null,next,bonus,reason:save?"complete":"import"};
  const current=knowledge[target-1];
  if(!current?.discovered)return {target:null,next,bonus,reason:"undiscovered"};
- const {economy,run,observedCookTier,suggestedCookTier}=getSearch(save,target,cookTier);
+ const account=getSearch(save,target,cookTier);
+ const {economy,observedCookTier,suggestedCookTier,cook}=account;
+ const upgrades=getUpgradeRows(save);
+ const profile=pepperProfile(save,knowledge,upgrades,gridMultiplier);
+ const snapshot=getSushiSnapshot(save);
+ const pepperAvailable=Math.max(0,Math.floor(snapshot.shakers[1]??0));
+ const singleChance=perfectoSingleChance(target,knownBonus);
+ const price=n=>n?pepperSupply(perfectoBoardChance(singleChance,n),profile.free,pepperAvailable,profile.daily??1).days??Infinity:Infinity;
+ const missing=availablePerfectoTargets(save);
+ const keep=new Set(protectMissing?missing.filter(x=>x.tier!==target).map(x=>x.tier):[]);
+ let run=account.run;
+ if(strategy==="quick"||strategy==="balanced"){
+  const route=importedRoute(save,target,economy,run.windCap,cook,strategy,price,keep);
+  const proof=run.certificate;
+  // Compare the imported route against each feasible recursive copy count.
+  // Score in days: preparation effort plus expected remaining Pepper resets.
+  let best=route.score,add=0;
+  if(strategy==="balanced"&&proof&&
+    !save.tiles.some(x=>keep.has(x+1)&&x+1<target)){
+   const unit=Number(proof.cooksPerCopyExact);
+   for(let i=1;i<=proof.finalCopies;i++){
+    const seconds=i*(2*unit+1.5*(unit-1));
+    const hours=Math.max(seconds/3600,
+     Math.max(0,i*unit*run.sourceCost-economy.currentFuel)/Math.max(1,economy.generationPerHour));
+    const score=price(i+run.currentCopies)+hours/24;
+    if(score<best){best=score;add=i}
+   }
+  }
+  if(!add)run=route;
+  else if(add<proof.finalCopies){
+   const board=run.board.slice();
+   const anchor=proof.supportingSushi?.at(-1)?.position;
+   let drop=proof.finalCopies-add;
+   for(let j=board.length-1;j>=0&&drop;j--){
+    if(j!==anchor&&board[j]===target&&save.tiles[j]!==target-1){board[j]=0;drop--}
+   }
+   if(!drop){
+    const cert={...proof,finalCopies:add};
+    for(const k of ["cooksExact","mergesExact","windEventsExact"]){
+     cert[k]=String(BigInt(proof[k])/BigInt(proof.finalCopies)*BigInt(add));
+    }
+    cert.estimatedFuel=run.sourceCost*Number(cert.cooksExact);
+    cert.generationHours=cert.estimatedFuel/economy.generationPerHour;
+    run={...run,board,certificate:cert,targetCount:run.currentCopies+add,
+     purchased:Number(cert.cooksExact),mergers:Number(cert.mergesExact),windUpgrades:Number(cert.windEventsExact)};
+   }
+  }
+ }
  const {economy:maximumEconomy,run:maximumRun}=getSearch(save,target,null,"maximum");
  const plan=visualBoard(save,target,run);
  const maximumPlan=visualBoard(save,target,maximumRun);
- const snapshot=getSushiSnapshot(save);
- const singleChance=perfectoSingleChance(target,knownBonus);
  const currentChance=perfectoBoardChance(singleChance,plan?.currentCopies??0);
  const planChance=perfectoBoardChance(singleChance,plan?.copies??0);
  const maximumChance=perfectoBoardChance(singleChance,maximumPlan?.copies??0);
@@ -262,43 +315,47 @@ export function getPerfectoPlanner(save,{tier=null,cookTier=null}={}){
  };
  const expectedActivations=planChance>0?1/planChance:null;
  const improvement=perfectoOddsImprovement(currentChance,planChance);
- const upgrades=getUpgradeRows(save);
- const bottomless=upgrades.find(x=>x.id===21)?.rawBonus??0;
- const freeKnowledge=knowledge.filter(k=>k.category===5&&k.discovered)
-   .reduce((a,k)=>a+(k.bonus??0),0);
- const freeKnown=clamp((bottomless+freeKnowledge)/100,0,.6);
- const freeUseEstimate=perfectoKnownFreeUseEstimate(planChance,freeKnown);
- const pepperAvailable=Math.max(0,Math.floor(snapshot.shakers[1]??0));
- // Holding more Pepper enables more attempts; it never increases the odds
- // of a single activation. For best per-use efficiency, prepare the board
- // before spending any Pepper whenever the target-copy count can improve.
- const pepperStackChance=perfectoBoardChance(planChance,pepperAvailable);
+ const freeUseEstimate=perfectoKnownFreeUseEstimate(planChance,profile.free);
+ const supply=pepperSupply(planChance,profile.free,pepperAvailable,profile.daily);
+ const pepperStackChance=supply.stack;
+ const marginal=planChance>0&&plan.copies<plan.eligible?
+  (1-profile.free)*(1/planChance-1/perfectoBoardChance(singleChance,plan.copies+1)):null;
+ const other=missing.map(k=>{
+  const n=run.board.filter(x=>x===k.tier).length;
+  const chance=perfectoBoardChance(perfectoSingleChance(k.tier,knownBonus),n);
+  return {tier:k.tier,n,single:perfectoSingleChance(k.tier,knownBonus),chance,stack:pepperSupply(chance,profile.free,pepperAvailable,profile.daily).stack};
+ });
+ const anyChance=1-other.reduce((v,r)=>v*(1-r.chance),1);
+ const anyStack=pepperSupply(anyChance,profile.free,pepperAvailable,profile.daily).stack;
  let recommendation;
  if(current.perfecto)recommendation={state:"completed",title:"ALREADY PERFECTO — STOP",
   text:"This tier is already Perfecto. Save your Pepper for a different unfinished tier."};
+ else if(!profile.unlocked)recommendation={state:"blocked",title:"Unlock Pepper first",text:"Buy the Pepper Shaker upgrade before attempting Perfectos."};
+ else if(target<=cook.guaranteed&&!plan?.copies)recommendation={state:"blocked",title:"Cooking skips this tier",text:"Your guaranteed tier bonus makes this target unavailable by direct cooking. Keep any existing copies."};
  else if(!plan?.eligible)recommendation={state:"blocked",title:"NO AVAILABLE SLOTS — REVIEW YOUR BOARD",
   text:"All available positions are occupied by higher-tier sushi that must be preserved. Choose another unfinished tier or free up board space without sacrificing protected sushi."};
+ else if(run.frames&&!plan?.copies)recommendation={state:"prepare",title:"No target reached on this route",text:"Try Maximum for a staged recipe, or free up working slots and reimport."};
  else if(!plan?.copies)recommendation={state:"prepare",title:"SAVE PEPPER — BUILD TARGET SUSHI FIRST",
   text:"The planner could not construct a target copy. Do not use Pepper for this tier until at least one target sushi is placed."};
  else if(plan.currentCopies<plan.copies)recommendation={state:"save",title:"SAVE PEPPER — PREPARE THE BOARD FIRST",
   text:"You have "+plan.currentCopies+" target copies now. The recommended board has "+plan.copies+
    ". Build the recommended copies before spending Pepper to improve the chance per use."};
  else if(pepperAvailable===0)recommendation={state:"empty",title:"BOARD READY — COLLECT PEPPER",
-  text:"The current board already has the recommended number of target copies. Collect Pepper and use it one activation at a time."};
+  text:"The current board has the recommended target count. Collect Pepper and use it one activation at a time."};
  else recommendation={state:"ready",title:"USE PEPPER NOW — ONE AT A TIME",
-  text:"Your current board already has "+plan.currentCopies+" target copies, as many as the recommendation. Use Pepper now and stop as soon as this tier becomes Perfecto."};
+  text:"Your current board already has "+plan.currentCopies+" target copies, matching this route. Use Pepper now and stop as soon as this tier becomes Perfecto."};
  return {
-  target,current,bonus,next,plan,snapshot,economy,search:run,
+  target,current,bonus,next,plan,snapshot,economy,search:run,profile,cook,supply,strategy,marginal,other,anyStack,
   comparisons,maximumPlan,maximumChance,
   observedCookTier,suggestedCookTier,
   singleChance,currentChance,planChance,expectedActivations,pepperStackChance,
   improvement,
   milestones:[.5,.9,.99].map(confidence=>({
    confidence,attempts:perfectoAttemptsForConfidence(planChance,confidence)})),
-  freeUse:{...freeUseEstimate,knownFrom:["Bottomless Shakers","Sushi Knowledge"],
-   researchNotIncluded:true},
+  freeUse:{...freeUseEstimate,knownFrom:["Bottomless Shakers","Sushi Knowledge","Shakin’ It"],
+   researchNotIncluded:false},
   preparation:{pepperAvailable},
   recommendation,independenceAssumption:true,simulatedWind:true,
-  ignoresSaltAndCookTierProcs:true
+  ignoresSaltAndCookTierProcs:false
  };
 }

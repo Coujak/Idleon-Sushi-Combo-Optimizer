@@ -2,15 +2,15 @@
 // Only the certified supporting sushi and the ONE adjacent new target may
 // begin empty. All other copies retain their actual recommended positions.
 // Refuse sequences that require a separate or larger temporary workspace.
-import {createPerfectoFinalTargetReplay} from "./perfecto-full-replay.mjs?v=1.36.0";
-import {recycledWindWorkspace} from "./perfecto-recycled-target.mjs?v=1.28.0";
-import {createPerfectoRecycledInPlaceReplay} from "./perfecto-recycled-inplace.mjs?v=1.36.0";
+import {createPerfectoFinalTargetReplay} from "./perfecto-full-replay.mjs?v=1.53.0";
+import {recycledWindWorkspace} from "./perfecto-recycled-target.mjs?v=1.53.0";
+import {createPerfectoRecycledInPlaceReplay} from "./perfecto-recycled-inplace.mjs?v=1.53.0";
 
 const fail=reason=>({available:false,reason});
 // Verify EVERY cook in the replay against the player's direct-cooking limit.
 export function validatePerfectoReplayCooking(replay,cookableTier){
  const upper=Number(cookableTier);
- if(!Number.isInteger(upper)||upper<1||upper>46)
+ if(!Number.isInteger(upper)||upper<1||upper>64)
   return {ok:false,reason:"The highest directly cookable tier is unavailable."};
  if(!replay?.available)return {ok:false,reason:replay?.reason??"Replay is unavailable."};
  // A partial replay can start with previously prepared higher-tier ingredients.

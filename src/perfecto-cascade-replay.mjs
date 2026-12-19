@@ -1,9 +1,9 @@
 // Physically replay a long-chain East Wind staircase, using the same
 // simulator as Combo Meter. Input ingredients are made highest-to-lowest,
 // protecting all prepared sushi at every subsequent stage.
-import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs";
+import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs?v=1.53.0";
 import {certifiedWindTierRecipe} from "./perfecto-wind-certificate.mjs?v=1.21.1";
-import {createPerfectoConstructionReplay} from "./perfecto-construction-replay.mjs?v=1.25.1";
+import {createPerfectoConstructionReplay} from "./perfecto-construction-replay.mjs?v=1.53.0";
 
 const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const zeroTiles=board=>Array.from(board,t=>t>0?t-1:-1);
@@ -110,7 +110,7 @@ export function replayPerfectoSupportCascadeWithExtras(initial,slots,search,supp
   const tier=Number(extra.tier),position=Number(extra.position)-1;
   if(!Number.isInteger(position)||position<0||position>=board.length||
      Number(slots[position])<0||board[position]!==0||
-     !Number.isInteger(tier)||tier<1||tier>source||tier>46)
+     !Number.isInteger(tier)||tier<1||tier>source||tier>64)
    return fail("Spare sushi cannot be cooked into its certified final slot.");
   board[position]=tier;
   groups.push({tier,dest:position,

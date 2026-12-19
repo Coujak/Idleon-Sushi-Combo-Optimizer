@@ -6,12 +6,12 @@
 // This consumes no Salt, respects the 25-step Wind cap, and permits the
 // target in the adjacent construction cell to remain untouched.
 import {certifiedWindTierRecipe} from "./perfecto-wind-certificate.mjs?v=1.21.1";
-import {sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.16.6";
+import {sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.53.0";
 
-export function certifiedPerfectoSupportCascade(sourceTier,finalTiers,windCap){
+export function certifiedPerfectoSupportCascade(sourceTier,finalTiers,windCap,guaranteed=0){
  const source=Number(sourceTier),cap=Number(windCap);
  const tiers=Array.from(finalTiers??[],Number),count=tiers.length;
- if(!Number.isInteger(source)||source<1||source>46||
+ if(!Number.isInteger(source)||source<1||source>64||
     !Number.isInteger(cap)||cap<1||cap>58||
     count<3||count>27)return null; // tail length <=25
  const high=tiers[0],low=tiers.at(-1);
@@ -33,7 +33,7 @@ export function certifiedPerfectoSupportCascade(sourceTier,finalTiers,windCap){
    if(recipe.workspaceSlots>count-i||
       BigInt(recipe.cooksExact)>50000n)return null;
   }
-  const ingredientCost=sushiDirectCookFuel(direct?tier:source);
+  const ingredientCost=sushiDirectCookFuel((direct?tier:source)-guaranteed);
   if(!Number.isFinite(ingredientCost))return null;
   const units=recipe?BigInt(recipe.cooksExact):1n;
   cooks+=units;merges+=recipe?BigInt(recipe.mergesExact):0n;
@@ -41,7 +41,7 @@ export function certifiedPerfectoSupportCascade(sourceTier,finalTiers,windCap){
   fuel+=Number(units)*ingredientCost;
   ingredients.push({tier,direct,workspaceSlots:recipe?.workspaceSlots??1});
  }
- const finalCookCost=sushiDirectCookFuel(low);
+ const finalCookCost=sushiDirectCookFuel(low-guaranteed);
  if(!Number.isFinite(finalCookCost))return null;
  fuel+=finalCookCost;cooks++;
  merges++; // Wind-triggering merge consumes one of the two trigger sushi.

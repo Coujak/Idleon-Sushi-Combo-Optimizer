@@ -2,10 +2,10 @@
 // The repeated target-copy construction reuses one simulator-validated trace:
 // the viewer can seek through millions of logical steps without materializing
 // a copy of every 120-cell board for every repeated target.
-import {simulateRelocation} from "./optimizer-core.mjs";
+import {simulateRelocation} from "./optimizer-core.mjs?v=1.53.0";
 import {certifiedWindTierRecipe} from "./perfecto-wind-certificate.mjs";
-import {createPerfectoConstructionReplay} from "./perfecto-construction-replay.mjs";
-import {replayPerfectoSupportCascadeWithExtras} from "./perfecto-cascade-replay.mjs?v=1.36.0";
+import {createPerfectoConstructionReplay} from "./perfecto-construction-replay.mjs?v=1.53.0";
+import {replayPerfectoSupportCascadeWithExtras} from "./perfecto-cascade-replay.mjs?v=1.53.0";
 
 const N=120;
 const fail=reason=>({available:false,reason});
@@ -61,12 +61,10 @@ export function createPerfectoFullBoardReplay(save,search,plan,target){
   if(!range.every(i=>isFlexible.has(i)))continue;
   if(!supportPositions.every(i=>range.includes(i)))continue;
   const targets=range.filter(i=>desired[i]===target);
-  if(targets.length!==1||range.some(i=>desired[i]!==target&&!supportSet.has(i)))continue;
+  if(targets.length!==1||targets[0]!==pos+workspace-1||range.some(i=>desired[i]!==target&&!supportSet.has(i)))continue;
   start=pos;insideTarget=targets[0];break;
  }
  if(start<0)return fail("This recommended layout has no continuous workspace covering the final staircase. It needs a different construction layout.");
- if(target===64&&requiredCopies>1)
-  return fail("A full T64 replay needs separate in-place workspaces because T64 cannot be relocated.");
  const outsideTargets=newPositions.filter(i=>i<start||i>=start+workspace);
  if(outsideTargets.length!==requiredCopies-1||!newPositions.includes(insideTarget))
   return fail("The certified recipe and final target placements do not match.");
@@ -106,7 +104,7 @@ export function createPerfectoFullBoardReplay(save,search,plan,target){
      !Number.isInteger(dest)||dest<0||dest>=N||current[dest]!==0)
    return fail("Invalid staircase placement at position "+(dest+1)+".");
   let steps=[],startBoard=current.slice();
-  if(tier<=Number(item.sourceTier)&&tier<=46){
+  if(tier<=Number(item.sourceTier)&&tier<=64){
    // The certificate says this ingredient may be cooked directly.
    startBoard=current.slice();
    current[dest]=tier;
@@ -240,7 +238,7 @@ export function createPerfectoFullBoardReplay(save,search,plan,target){
 }
 
 function directCookFullReplay(save,search,plan,target){
- if(target>46)return fail("This sushi tier cannot be cooked directly.");
+ if(target>64)return fail("This sushi tier cannot be cooked directly.");
  const slots=Array.from({length:N},(_,i)=>Number(save?.slots?.[i]??-1));
  const imported=boardOf(save?.tiles);
  for(let i=0;i<N;i++)if(slots[i]<0)imported[i]=0;
@@ -315,7 +313,7 @@ export function createPerfectoFinalTargetReplay(save,search,plan,target){
  const supports=[...support].sort((a,b)=>a-b);
  let missingTarget=-1;
  if(supports.length){
-  const candidates=[supports[0]-1,supports.at(-1)+1];
+  const candidates=[supports.at(-1)+1];
   missingTarget=candidates.find(pos=>pos>=0&&pos<N&&final[pos]===target&&
    !supports.includes(pos))??-1;
   if(missingTarget<0)return fail("The final target has no adjacent construction workspace.");

@@ -1,7 +1,7 @@
 // Continuous Sushi Knowledge rotations, sharing the Combo Meter merge and
 // movement validator. The full imported board is the initial state.
 // No Sushi is ever deleted or silently replaced between refills.
-import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs";
+import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs?v=1.53.0";
 import {packSushiStaircase} from "./knowledge-staircase-packing.mjs?v=1.0.1";
 
 const SIZE=120,COLS=15,MAX=64;

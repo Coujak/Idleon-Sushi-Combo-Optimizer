@@ -3,8 +3,8 @@
 // It is never permitted to borrow a completed T62 as scratch space.
 // The final sushi is parked next to the workspace, and the exact support
 // staircase is rebuilt using a separately verified cascading construction.
-import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs";
-import {replayPerfectoSupportCascadeWithExtras} from "./perfecto-cascade-replay.mjs?v=1.36.0";
+import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs?v=1.53.0";
+import {replayPerfectoSupportCascadeWithExtras} from "./perfecto-cascade-replay.mjs?v=1.53.0";
 
 const SIZE=120;
 const fail=reason=>({available:false,reason});
@@ -25,7 +25,7 @@ export function createPerfectoRecycledInPlaceReplay(save,search,plan,target,
     width!==Number(proof.workspaceSlots))
   return fail("The completed staircase does not have a matching contiguous workspace.");
  const source=Number(search.sourceTier),cap=Number(search.windCap);
- if(!Number.isInteger(source)||source<1||source>46||
+ if(!Number.isInteger(source)||source<1||source>64||
     !Number.isInteger(cap)||cap<source||cap>58||
     !Number.isInteger(target)||target<cap+2||target>64)
   return fail("This recycled in-place method is not certified for the account's cooking and Wind limits.");

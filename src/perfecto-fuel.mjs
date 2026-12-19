@@ -61,8 +61,8 @@ export function affordableSushiCookingTiers(economy,targetTier){
  const target=Number(targetTier);
  if(!(cap>0)||!Number.isFinite(maximum)||!Number.isInteger(target)||target<1)return [];
  const upper=Math.min(64,target,Math.floor(maximum)),result=[];
- for(let tier=1;tier<=upper;tier++){
-  const cost=sushiDirectCookFuel(tier);
+ for(let tier=1+(economy.guaranteed||0);tier<=upper;tier++){
+  const cost=sushiDirectCookFuel(tier-(economy.guaranteed||0));
   if(cost!==null&&Number.isFinite(cost)&&cost<=cap)
    result.push({tier,cost,capacity:cap,share:cost/cap,nearHalfCapacity:Math.abs(cost/cap-0.5)});
  }

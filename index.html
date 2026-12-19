@@ -100,6 +100,14 @@
  <div class="heading"><div><div class="eyebrow">03 · PERFECTO PLANNER</div><h2>Perfecto preparation and Shaker strategy</h2></div><span class="status perfecto-header-target" id="perfectoHeaderTarget">Target · Auto</span></div>
  <p class="hint">Automatically targets the first discovered sushi tier missing Perfecto. Choose any discovered tier to override it. Your imported sushi board is used to suggest preparations without modifying your game save.</p>
  <div class="perfecto-controls">
+ <div class="perfecto-target-group">
+  <label class="perfecto-tier-select">Preparation
+   <select id="ppMode"><option value="quick">Quick · imported board</option><option value="balanced" selected>Balanced · time and Pepper</option><option value="maximum">Maximum · target copies</option></select>
+  </label>
+  <label class="perfecto-cook-tier">Research grid multiplier
+   <input id="ppGrid" type="number" min="1" step="any" placeholder="1.00 × minimum" aria-label="Global research grid multiplier">
+  </label>
+ </div>
   <div class="perfecto-target-group">
    <label class="perfecto-tier-select">Target sushi tier
     <select id="perfectoTarget"><option value="auto">Auto · next missing tier</option></select>
@@ -113,6 +121,24 @@
  </div>
  <div id="perfectoNoData" class="lab-empty-state" role="status">Import your game save JSON on Overview to start.</div>
  <div id="perfectoCalculator" class="hidden">
+  <p id="ppRoute" class="hint" role="status"></p>
+  <div class="perfecto-probability-grid">
+   <div class="perfecto-stat"><span>Preparation estimate</span><strong id="ppEffort"></strong><small id="ppEffortNote"></small></div>
+   <div class="perfecto-stat"><span>Daily Pepper</span><strong id="ppDaily"></strong><small id="ppTime"></small></div>
+   <div class="perfecto-stat"><span>One more copy</span><strong id="ppMarginal"></strong><small>Expected charges saved at fixed bonuses if another copy fits</small></div>
+   <div class="perfecto-stat"><span>Any missing Perfecto</span><strong id="ppAny"></strong><small>Chance before your stored Pepper runs out on this layout</small></div>
+  </div>
+  <details class="perfecto-comparison-guide" open><summary>Shakin’ It and Doubler advice</summary>
+   <p id="ppBreakdown" class="hint"></p><p id="ppAdvice" style="color:#78ead4"></p>
+   <label>Try a shape <select id="ppShape"></select></label><p class="hint" id="ppShapeResult"></p>
+  </details>
+  <details class="perfecto-comparison-guide"><summary>All missing tiers on this board</summary><div id="ppMissing" class="hint"></div>
+   <div id="ppMix"><h4>Compare a mixed board</h4>
+    <label>Second target <select id="ppSecond"></select></label>
+    <label>Shift new target copies <input type="range" id="ppSplit" min="0" step="1"></label>
+    <p id="ppSplitResult" style="color:#7cead0"></p>
+    <small>Hypothetical odds with stored Pepper. This comparison assumes both tiers fit and keeps the walkthrough unchanged.</small>
+   </div><p class="hint">One activation checks every eligible copy. Odds hold bonuses fixed. An early T50 or T54 success can raise later odds. Reimport after a success.</p></details>
   <div class="perfecto-section-head"><h3>1 · Target and Perfecto probabilities</h3><span id="perfectoTargetSummary" class="perfecto-target-summary"></span></div>
   <div class="perfecto-probability-grid">
    <div class="perfecto-stat"><span>Single Target Sushi</span><strong id="perfectoSingleChance">—</strong><small>Chance for one target sushi to become Perfecto in a single Pepper use</small></div>
@@ -179,7 +205,7 @@
    <section class="perfecto-comparison-panel is-maximum" aria-labelledby="perfectoMaximumBoardHeading">
     <header class="perfecto-comparison-header">
      <div><span class="perfecto-comparison-eyebrow">Hypothetical benchmark · No Salt Shakers</span><h4 id="perfectoMaximumBoardHeading">T46 cooking unlocked</h4></div>
-     <span class="perfecto-comparison-tag" id="perfectoMaximumBoardTag">T46 directly cookable</span>
+     <span class="perfecto-comparison-tag" id="perfectoMaximumBoardTag">T46 selector unlocked</span>
     </header>
     <div class="perfecto-comparison-metrics">
      <strong id="perfectoMaximumScenario">—</strong><small id="perfectoMaximumFuel">—</small>
@@ -236,7 +262,7 @@
   <div class="perfecto-resource-grid perfecto-pepper-stats">
    <div><span>Available Pepper Shaker uses</span><strong id="perfectoPepperUses">—</strong></div>
    <div><span>Chance with your Pepper after preparing the board</span><strong id="perfectoStoredChance">—</strong><small id="perfectoStoredChanceHint">—</small></div>
-   <div><span>Known free-use chance</span><strong id="perfectoKnownFreeChance">—</strong><small>Based on Bottomless Shakers and Knowledge; Research Grid bonuses not included</small></div>
+   <div><span>Known free-use chance</span><strong id="perfectoKnownFreeChance">—</strong><small>Bottomless Shakers + Knowledge + Shakin’ It, capped at 60%</small></div>
    <div><span>Estimated Pepper charges spent</span><strong id="perfectoExpectedSpentUpper">—</strong><small>Upper estimate until Perfecto, based on known refund bonuses; not a guarantee</small></div>
   </div>
   <details class="perfecto-odds-details">
@@ -247,7 +273,7 @@
     <div class="perfecto-attempt"><small>90% cumulative chance</small><strong id="perfectoConfidence90">—</strong><span>activations</span></div>
     <div class="perfecto-attempt"><small>99% cumulative chance</small><strong id="perfectoConfidence99">—</strong><span>activations</span></div>
    </div>
-   <p class="hint">These probabilities assume independent activations. Occasional free-use bonuses may allow additional attempts.</p>
+   <p class="hint">Activation milestones count button presses. Stored Pepper odds include repeat free uses.</p>
   </details>
   <div class="perfecto-section-head"><h3>Additional info · Perfecto chance Knowledge</h3><span class="perfecto-count-label">Combined <strong id="perfectoBonusTotal">—</strong></span></div>
   <div class="perfecto-bonus-grid" id="perfectoBonusCards"></div>
@@ -508,4 +534,4 @@
  <p id="labKnowledgeEmpty" class="hint lab-empty-state hidden">No Sushi tiers match the selected filters.</p>
  <p class="hint lab-disclaimer">Permanent tier rewards appear beneath each Sushi name. Knowledge Bonus shows the current effect with its value and the projected next-level effect, including the 2× Perfecto effect where unlocked. The original Perfecto icon marks Perfectos; undiscovered tiers show a base Lv 1 preview only. “Ready to level” means imported EXP reaches the next-level requirement, not an automatic level-up. Missing save data remains unavailable.</p>
 </section></div>
-</main><script type="module" src="src/app.js?v=1.52.2"></script></body></html>
+</main><script type="module" src="src/app.js?v=1.53.0"></script></body></html>

@@ -20,13 +20,13 @@ export function simulateMerge(board,src,dst,cap,chainLimit,maximumTier=64){
   let score=next[dst];
   const events=[{at:dst,tier:next[dst],kind:"merge"}];
   const windLimit=effectiveWindChainLimit(chainLimit);
-  if(!capped&&src<dst&&before<=cap&&windLimit>0){
+  if(!capped&&before<=cap&&windLimit>0){
     let previous=before;
     for(let q=dst+1;q<next.length&&events.length-1<windLimit;q++){
       const tier=next[q];
       // First target must be lower than the merged sushi; subsequent ones
-      // must form a strictly descending staircase.
-      if(tier<1||tier>=maximumTier||(q===dst+1?tier>before:tier!==previous-1))break;
+      // must be strictly lower. The source was cleared before scanning east.
+      if(tier<1||tier>=maximumTier||(q===dst+1?tier>before:tier>=previous))break;
       next[q]=tier+1;
       score+=next[q];
       events.push({at:q,tier:next[q],kind:"wind"});
@@ -38,7 +38,7 @@ export function simulateMerge(board,src,dst,cap,chainLimit,maximumTier=64){
 export function simulateRelocation(board,src,dst,slots,maximumTier=64){
   if(!Number.isInteger(src)||!Number.isInteger(dst)||src===dst||
     src<0||dst<0||src>=board.length||dst>=board.length||
-    board[src]<1||board[src]>=maximumTier||board[dst]!==0||
+    board[src]<1||board[src]>maximumTier||board[dst]!==0||
     (slots&&(!(slots[src]>=0)||!(slots[dst]>=0))))return null;
   const next=board.slice(),tier=board[src];
   next[dst]=tier;next[src]=0;

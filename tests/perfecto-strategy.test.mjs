@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {pepperSupply,pepperProfile,cookProfile,splitForecast,importedRoute} from '../src/perfecto-strategy.mjs';
+import {simulateMerge,simulateRelocation,validateComboReplay} from '../src/optimizer-core.mjs';
+import {searchCombos} from '../src/merge-search.mjs';
+import {sushiDirectCookFuel,affordableSushiCookingTiers} from '../src/perfecto-fuel.mjs';
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);
+test('A free miss retries the same charge, and days start after spending stock',()=>{
+ near(pepperSupply(.1,.6,1,1).stack,.1/.46);
+ near(pepperSupply(.004055050085781865,.6,12,3).stack,.11443492990825);
+ near(pepperSupply(.1,0,2,1).days,8.1);
+ assert.equal(pepperSupply(1,.6,0,1).stack,0);
+ assert.equal(pepperSupply(0,.6,12,3).days,null);
+ const z=splitForecast({n:2,single:.2},{n:0,single:.5},1,{free:0,daily:1},1);
+ near(z.any,.6);near(z.both,.1);
+});
+test('Shape only increases refund bonus and the cap limits the improvement',()=>{
+ const s={research:[{188:2},{188:-1}],sushi:{2:{18:1}}};
+ const rows=[{category:5,discovered:true,bonus:37.9}],b=[{id:21,rawBonus:20}];
+ const a=pepperProfile(s,rows,b,1);
+ near(a.shapeGain[9],.1);
+ s.research[1][188]=9;
+ const c=pepperProfile(s,rows,b,1);
+ near(c.research,3.2);near(c.free,.6);assert.equal(c.daily,3);
+ b[0]={id:21,rawBonus:40,doubled:true};
+ assert.ok(pepperProfile(s,rows,b,1).withoutDoubler>=60);
+});
+test('Guaranteed cook shifts results and fuel costs, preserving a separate fractional roll',()=>{
+ const p=cookProfile([{category:2,bonus:86.9,discovered:true}],[{id:7,rawBonus:25}]);
+ assert.equal(p.guaranteed,1);near(p.extra,.119);
+ const e={maxCookTier:47,guaranteed:1,capacity:1e16,generationPerHour:100,currentFuel:100};
+ const tiers=affordableSushiCookingTiers(e,64);
+ assert.equal(tiers[0].tier,2);near(tiers.at(-1).cost,sushiDirectCookFuel(46));
+ const save={tiles:[1,1,-1,-1],slots:[0,0,0,0]};
+ const run=importedRoute(save,3,e,58,p,'quick',n=>1/n,new Set());
+ assert.deepEqual(run.frames[0].board,[2,2,0,0]);
+ assert.ok(run.targetCount>=1);assert.equal(run.frames[1].event.kind,'merge');
+ assert.deepEqual(save.tiles,[1,1,-1,-1]);
+});
+test('Wind checks the board after source removal and accepts strict drops in either drag direction',()=>{
+ const b=[58,56,50,50,58];
+ assert.deepEqual(simulateMerge(b,4,0,58,25).board,[59,57,51,50,0]);
+ assert.deepEqual(simulateMerge([55,55,49],1,0,58,25).board,[56,0,49]);
+ assert.deepEqual(simulateMerge([59,59,42],0,1,58,25).board,[0,60,42]);
+ assert.equal(simulateMerge([58,58,...Array.from({length:28},(_,i)=>58-i)],0,1,58,50).events.length,26);
+ assert.deepEqual(simulateRelocation([64,0],0,1,[0,0]).board,[0,64]);
+ assert.deepEqual(simulateMerge([64,64],0,1,58,25).board,[0,64]);
+ const result=searchCombos(b,58,25,16,30);
+ assert.equal(validateComboReplay(b,result.moves,58,25,b.map(()=>0)).score,result.score);
+});

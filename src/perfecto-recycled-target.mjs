@@ -7,7 +7,7 @@
 // Above the account's Wind tier limit, this builds many (WindCap+1) sushi
 // and combines them with ordinary legal merges. All steps are simulated;
 // no Salt, fictional ingredients, or invisible tile deletion is assumed.
-import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs";
+import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs?v=1.53.0";
 
 const SIZE=120;
 const unavailable=reason=>({available:false,reason,mode:"recycling"});
@@ -15,7 +15,7 @@ const allowedTier=(n)=>Number.isInteger(n)&&n>=1&&n<=64;
 
 export function recycledWindWorkspace(sourceTier,targetTier,windCap){
  const base=Number(sourceTier),target=Number(targetTier),cap=Number(windCap);
- if(!allowedTier(base)||base>46||!allowedTier(target)||target<base+4||
+ if(!allowedTier(base)||base>64||!allowedTier(target)||target<base+4||
     !Number.isInteger(cap)||cap<base+4||cap>58)
   return null;
  // A complete staircase requires at most 25 successive Wind upgrades.

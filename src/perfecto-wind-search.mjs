@@ -3,10 +3,10 @@
 // actual 2-to-1 merges (including verified Heat of the East Wind events).
 // Starting sushi > cooked tier must be prepared normally; their exponentially
 // larger ingredient cost is charged against the shared recipe budget.
-import {simulateMerge} from "./optimizer-core.mjs";
-import {sushiDirectCookFuel,affordableSushiCookingTiers} from "./perfecto-fuel.mjs?v=1.16.6";
+import {simulateMerge} from "./optimizer-core.mjs?v=1.53.0";
+import {sushiDirectCookFuel,affordableSushiCookingTiers} from "./perfecto-fuel.mjs?v=1.53.0";
 import {certifiedWindTierRecipe} from "./perfecto-wind-certificate.mjs?v=1.21.1";
-import {certifiedPerfectoSupportCascade} from "./perfecto-support-cascade.mjs?v=1.27.0";
+import {certifiedPerfectoSupportCascade} from "./perfecto-support-cascade.mjs?v=1.53.0";
 
 const N=120;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -47,10 +47,10 @@ function geometry(save,target){
 }
 function maxCookableTier(economy,target){
  if(!economy)return 1;
- let best=1;
+ let best=0;
  const upper=Math.min(target,Math.max(1,Math.round(economy.maxCookTier??1)));
- for(let t=1;t<=upper;t++){
-  const cost=sushiDirectCookFuel(t);
+ for(let t=1+(economy.guaranteed||0);t<=upper;t++){
+  const cost=sushiDirectCookFuel(t-(economy.guaranteed||0));
   if(cost!==null&&cost<=economy.capacity&&economy.generationPerHour>0)best=t;
  }
  return best;
@@ -294,7 +294,7 @@ export function certifiedCarryBoard(geom,target,economy,windCap=0){
   const fuelHours=fuelPerHour>0?estimatedFuel/fuelPerHour:Infinity;
   const candidate={
    metric:{target:geom.fixedTargets+copies,spent:estimatedFuel,merges:Number(merges),wind:Number(wind)},
-   target:copies,sourceTier:source.tier,recipe:recipe.usesWind?"certified-wind-carry":"certified-carry",mode:"exact",
+   target:copies,guaranteed:economy.guaranteed||0,sourceTier:source.tier,recipe:recipe.usesWind?"certified-wind-carry":"certified-carry",mode:"exact",
    board:geom.tiles.map((value,i)=>geom.frozen.has(i)?value:geom.slots[i]>=0?0:value),
    spent:estimatedFuel,merges:Number(merges),wind:Number(wind),
    certificate:{type:recipe.usesWind?"recursive-east-wind-carry":"recursive-westward-carry",
@@ -328,9 +328,10 @@ export function finishCertifiedCarryBoard(best,geom,target,windCap,{supportMode=
  if(!best?.certificate)return best;
  const slots=geom.flex.filter(pos=>best.board[pos]===0);
  const sourceTier=best.sourceTier;
+ best.guaranteed??=0;
  if(supportMode==="direct-source"){
   const proof=best.certificate;
-  const cost=sushiDirectCookFuel(sourceTier);
+  const cost=sushiDirectCookFuel(sourceTier-best.guaranteed);
   const extraCooks=BigInt(slots.length);
   const extraFuel=slots.length*cost;
   for(const pos of slots)best.board[pos]=sourceTier;
@@ -371,7 +372,7 @@ export function finishCertifiedCarryBoard(best,geom,target,windCap,{supportMode=
   const cooks=direct?1n:BigInt(recipe.cooksExact);
   const merges=direct?0n:BigInt(recipe.mergesExact);
   const wind=direct?0n:BigInt(recipe.windEventsExact);
-  const cost=sushiDirectCookFuel(direct?tier:sourceTier);
+  const cost=sushiDirectCookFuel((direct?tier:sourceTier)-best.guaranteed);
   const fuel=Number(cooks)*cost;
   if(!Number.isFinite(fuel))throw Error("Non-finite Perfecto staircase fuel cost");
   best.board[slots[i]]=tier;
@@ -394,9 +395,9 @@ export function finishCertifiedCarryBoard(best,geom,target,windCap,{supportMode=
  proof.directCookReserveCount=directTail.length;
  proof.directCookReserveTier=sourceTier;
  const directTailFuel=directTail.reduce((sum,item)=>
-  sum+sushiDirectCookFuel(item.tier),0);
+  sum+sushiDirectCookFuel(item.tier-best.guaranteed),0);
  const cascade=certifiedPerfectoSupportCascade(sourceTier,
-  supporting.slice(0,cascadeLength).map(sushi=>sushi.tier),windCap);
+  supporting.slice(0,cascadeLength).map(sushi=>sushi.tier),windCap,best.guaranteed);
  const cascadeFuel=cascade?cascade.totalFuel+directTailFuel:Infinity;
  if(cascade&&cascadeFuel<extraFuel*(1-1e-10)){
   cascade.supportingCount=cascadeLength;
@@ -518,7 +519,7 @@ export function searchPerfectoBoard(save,target,economy,{effortMultiplier=16,cer
  const windCap=getSushiWindCap(save);
  const cookTier=maxCookableTier(economy,target);
  // Tier 1 is directly cookable and needs no merges.
- if(target===1){
+ if(target===1&&cookTier===1){
   const board=geom.tiles.slice();
   for(const pos of geom.flex)board[pos]=1;
   return {board,slots:geom.slots,targetCount:currentCopies+geom.flex.length,
@@ -527,7 +528,7 @@ export function searchPerfectoBoard(save,target,economy,{effortMultiplier=16,cer
    mergers:0,windUpgrades:0,attempted:1,reason:"direct-cooking",
    effortBudget:geom.flex.length,effortBasisTier:1,heuristic:true};
  }
- if(!geom.flex.length){
+ if(!geom.flex.length||!cookTier){
   return {board:geom.tiles,slots:geom.slots,targetCount:currentCopies,
    currentCopies,protectedCount:geom.protectedCount,windCap,
    sourceTier:cookTier,sourceCost:sushiDirectCookFuel(cookTier),
@@ -570,7 +571,7 @@ export function searchPerfectoBoard(save,target,economy,{effortMultiplier=16,cer
   slots:geom.slots,
   targetCount,currentCopies,protectedCount:geom.protectedCount,windCap,
   sourceTier:best?.sourceTier??cookTier,
-  sourceCost:sushiDirectCookFuel(best?.sourceTier??cookTier),
+  sourceCost:sushiDirectCookFuel((best?.sourceTier??cookTier)-(economy.guaranteed||0)),
   cookedSourceTier:cookTier,
   purchased:best?.certificate?Number(best.certificate.cooksExact):best?.seedEquivalentUsed??0,
   mergers:best?.merges??0,windUpgrades:best?.wind??0,
