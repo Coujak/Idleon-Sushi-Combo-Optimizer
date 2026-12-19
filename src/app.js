@@ -32,6 +32,13 @@ import {parseSushiCurrencyExternal} from "./sushi-currency-external.mjs?v=1.55.0
 import {sushiTierIconPath} from "./sushi-reference.mjs?v=1.16.6";
 import {countOverviewPlates,overviewTileInfo} from "./overview-helpers.mjs?v=1.19.9";
 import {getPreparedBoardSections,hasSlotLayoutChanges,preparedSectionOutlinePath,preparedOutlineCoordinates} from "./prepared-sections.mjs?v=1.17.2";
+// Keep the visible build number tied to the entry module's cache key in index.html.
+const loadedVersion=import.meta.url.match(/[?&]v=(\d+\.\d+\.\d+)(?:[&#]|$)/)?.[1];
+const versionBadge=document.getElementById("labVersion");
+if(versionBadge&&loadedVersion){
+  versionBadge.textContent="v"+loadedVersion;
+  versionBadge.hidden=false;
+}
 const COLUMNS=BOARD_COLUMNS;
 let imported=null;
 const sushiLab=initializeSushiLab(()=>imported);

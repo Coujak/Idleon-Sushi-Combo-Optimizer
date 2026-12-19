@@ -1,5 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idleon Sushi Station Lab</title><link rel="icon" type="image/png" sizes="160x160" href="assets/sushi-station-lab-logo.png?v=1"><link rel="apple-touch-icon" href="assets/sushi-station-lab-logo.png?v=1"><link rel="stylesheet" href="styles.css?v=1.55.0"><link rel="stylesheet" href="knowledge-guide.css?v=2"><style>
+.hero #labVersion{vertical-align:middle;white-space:nowrap;display:inline-block;padding:4px 9px;border:1px solid #397865;border-radius:999px;background:#102d29;color:#a4f3d3;font:650 13px/1.2 system-ui,sans-serif;letter-spacing:.02em}
+.hero #labVersion[hidden]{display:none}
 .da-release{border:1px solid #387665;border-radius:14px;padding:16px;background:#102b2b;color:#e0fff5;margin:12px 0}
 .da-release>strong,.da-choice span,.da-capped .lab-doubler-gain strong{color:#84f2cb}
 .da-release p{margin:7px 0;font-size:.92rem;line-height:1.45}
@@ -8,7 +10,7 @@
 .da-choice{background:#11212e;padding:12px;border-radius:9px;display:grid;gap:4px;font-size:.88rem}
 .da-choice span{font-variant-numeric:tabular-nums;font-size:.82rem}
 </style></head>
-<body><main class="shell"><header class="hero"><div class="hero-copy"><div class="eyebrow hero-eyebrow"><span class="eyebrow-dot"></span> IDLEON · SUSHI STATION TOOLKIT</div><h1>Sushi Station <span>Lab</span></h1><p>Your Sushi Station companion: explore your account, plan the next upgrade, study knowledge tiers, and optimize your Combo Meter.</p><div class="hero-chips"><span>✦ Account overview</span><span>↗ Combo Meter planner</span><span>◈ Upgrade & Knowledge guides</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-orbit"></div><img src="assets/sushi-station-lab-logo.png?v=1" alt=""></div></header>
+<body><main class="shell"><header class="hero"><div class="hero-copy"><div class="eyebrow hero-eyebrow"><span class="eyebrow-dot"></span> IDLEON · SUSHI STATION TOOLKIT</div><h1>Sushi Station <span>Lab <small id="labVersion" hidden title="Loaded Sushi Station Lab version"></small></span></h1><p>Your Sushi Station companion: explore your account, plan the next upgrade, study knowledge tiers, and optimize your Combo Meter.</p><div class="hero-chips"><span>✦ Account overview</span><span>↗ Combo Meter planner</span><span>◈ Upgrade & Knowledge guides</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-orbit"></div><img src="assets/sushi-station-lab-logo.png?v=1" alt=""></div></header>
 <nav class="lab-navigation" aria-label="Sushi Station sections" role="tablist">
 <button type="button" class="lab-nav-button" role="tab" data-lab-target="overview" aria-controls="lab-overview" aria-selected="true">Overview</button>
 <button type="button" class="lab-nav-button" role="tab" data-lab-target="planners" aria-controls="lab-planners" aria-selected="false" aria-disabled="true" aria-describedby="labNavigationHint" title="Import a Sushi Station JSON save to unlock" disabled>Planners</button>
@@ -544,4 +546,4 @@
  <p id="labKnowledgeEmpty" class="hint lab-empty-state hidden">No Sushi tiers match the selected filters.</p>
  <p class="hint lab-disclaimer">Permanent tier rewards appear beneath each Sushi name. Knowledge Bonus shows the current effect with its value and the projected next-level effect, including the 2× Perfecto effect where unlocked. The original Perfecto icon marks Perfectos; undiscovered tiers show a base Lv 1 preview only. “Ready to level” means imported EXP reaches the next-level requirement, not an automatic level-up. Missing save data remains unavailable.</p>
 </section></div>
-</main><script type="module" src="src/app.js?v=1.55.0"></script></body></html>
+</main><script type="module" src="src/app.js?v=1.55.1"></script></body></html>
