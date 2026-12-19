@@ -56,3 +56,32 @@ export function estimateKnowledgeRefillFuel(frames,{
    "All first-fill cooks can be made without modeled Fuel waiting":
    shortCooks+" planned cooks would need additional Fuel generation"};
 }
+
+// One tank for the entire walkthrough. Only actual actions advance time.
+// Charge at the start of each cook and discard regeneration above capacity.
+export function sessionFuel(frames,{capacity,startingFuel,generationPerHour,secondsPerCook,secondsPerMerge}){
+ let fuel=Math.min(capacity,Math.max(0,startingFuel??0)),wait=0,first=null,stalls=0,actions=0;
+ const rate=generationPerHour/3600;
+ for(const f of frames){
+  let seconds=0;
+  if(f.kind==="cook"){
+   actions++;
+   const cost=Number(f.cookFuel);
+   if(!Number.isFinite(cost)||cost<0||cost>capacity||cost>fuel&&!(rate>0))
+    return {possible:false,step:actions};
+   if(cost>fuel){
+    wait+=(cost-fuel)/rate;
+    first??=actions;
+    stalls++;
+    fuel=cost;
+   }
+   fuel-=cost;
+   seconds=secondsPerCook;
+  }else if(f.src!=null&&f.dst!=null){
+   actions++;
+   seconds=secondsPerMerge+.25*(f.events?.filter(e=>e.kind==="wind").length??0);
+  }
+  fuel=Math.min(capacity,fuel+seconds*rate);
+ }
+ return {possible:true,wait,first,stalls,actions,remaining:fuel};
+}

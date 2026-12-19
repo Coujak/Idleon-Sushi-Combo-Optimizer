@@ -1,5 +1,5 @@
 // Upgrade Catalog presentation helpers. Game data is unchanged.
-import {estimateSushiFuelEconomy} from "./perfecto-fuel.mjs?v=1.16.7";
+import {estimateSushiFuelEconomy} from "./perfecto-fuel.mjs?v=1.55.0";
 import {sushiUpgradeExtraText} from "./lab-model.mjs?v=1.19.13";
 import {formatGameQuantity} from "./progression-calibration.mjs?v=1.17.1";
 const SHORT_DESCRIPTIONS=[

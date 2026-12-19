@@ -22,7 +22,8 @@ export function estimateSushiFuelEconomy(save,{capacityOverride=null,generationO
  const specific=id=>knowledge[id]?.discovered?knowledge[id].bonus??0:0;
  const bundleKnown=typeof save.bundleBonV==="boolean";
  const bundleMulti=save.bundleBonV===true?2:1;
- const capBase=(200+category[3])*bundleMulti*
+ const event66=save.sushiCurrencyExternal?.eventShop66??save.eventShop66;
+ const capBase=(200+category[3])*bundleMulti*(event66===true?10:1)*
    (1+[1,2,3,4,5].reduce((sum,id)=>sum+bonus(id),0)/100)*
    [2,3,4,5].reduce((mult,id)=>mult*(1+numeric(levels[id])/100),1);
  const sparks=numeric(raw[2]);
@@ -48,9 +49,9 @@ export function estimateSushiFuelEconomy(save,{capacityOverride=null,generationO
   modeledCapacity:capBase,modeledGenerationPerHour:genBase,
   manualCapacity:capManual!==null,manualGeneration:genManual!==null,
   bundleKnown,bundleActive:save.bundleBonV===true,
-  excludesEventCapacityBonus:capManual===null,
+  excludesEventCapacityBonus:capManual===null&&event66==null,
   orangeFireMultiplier:1+orangeSum/100,
-  note:"Fuel capacity excludes unparsed Event Shop capacity bonuses; generation/capacity are estimates when external ownership data is missing. The planner accepts the displayed in-game figures as overrides."
+  note:capManual!==null?"Using the entered capacity.":event66===true?"Includes the 10× Event Shop capacity bonus.":event66===false?"No Event Shop capacity bonus owned.":"Event Shop ownership unknown. Enter in-game capacity for an exact limit."
  };
 }
 // Enumerate all affordable tiers, rather than enforcing a 50% cutoff.

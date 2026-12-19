@@ -1,5 +1,5 @@
-import {optimizeKnowledgeRotation,continueKnowledgeRotation} from "./knowledge-rotation-optimizer.mjs?v=1.53.1";
-import {combineKnowledgeContinuation} from "./knowledge-rotation-extension.mjs?v=1.0.9";
+import {optimizeKnowledgeRotation,continueKnowledgeRotation} from "./knowledge-rotation-optimizer.mjs?v=1.55.0";
+import {combineKnowledgeContinuation} from "./knowledge-rotation-extension.mjs?v=1.55.0";
 import {buildPhaseGuide} from "./knowledge-phase-guide.mjs?v=1";
 self.onmessage=event=>{
  try{

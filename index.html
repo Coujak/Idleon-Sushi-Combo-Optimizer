@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idleon Sushi Station Lab</title><link rel="icon" type="image/png" sizes="160x160" href="assets/sushi-station-lab-logo.png?v=1"><link rel="apple-touch-icon" href="assets/sushi-station-lab-logo.png?v=1"><link rel="stylesheet" href="styles.css?v=1.51.1"><link rel="stylesheet" href="knowledge-guide.css?v=2"><style>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idleon Sushi Station Lab</title><link rel="icon" type="image/png" sizes="160x160" href="assets/sushi-station-lab-logo.png?v=1"><link rel="apple-touch-icon" href="assets/sushi-station-lab-logo.png?v=1"><link rel="stylesheet" href="styles.css?v=1.55.0"><link rel="stylesheet" href="knowledge-guide.css?v=2"><style>
 .da-release{border:1px solid #387665;border-radius:14px;padding:16px;background:#102b2b;color:#e0fff5;margin:12px 0}
 .da-release>strong,.da-choice span,.da-capped .lab-doubler-gain strong{color:#84f2cb}
 .da-release p{margin:7px 0;font-size:.92rem;line-height:1.45}
@@ -33,6 +33,7 @@
  <div class="lab-dashboard-section-heading"><h3 id="labAccountProgressTitle">Account progression</h3>
   <span class="hint">From your imported save</span></div>
  <div class="lab-stat-grid" id="labOverviewStats" aria-live="polite"></div>
+ <div class="account-review" id="accountReview" hidden></div>
 </section>
 
 
@@ -512,6 +513,7 @@
  <label class="lab-doubler-hide-toggle"><input id="labDoublerHideDoubled" type="checkbox"> Hide already doubled</label>
 </div>
 <p class="hint lab-disclaimer">Add or remove category tags, then sort by modeled benefit within each category. You can hide already-doubled upgrades. These are what-if comparisons; no in-game assignments are changed.</p>
+<div id="loadoutPlan" class="account-review" hidden></div>
 <div id="labDoublerAdvice" class="lab-doubler-advice" aria-live="polite"></div>
 </div>
 
@@ -542,4 +544,4 @@
  <p id="labKnowledgeEmpty" class="hint lab-empty-state hidden">No Sushi tiers match the selected filters.</p>
  <p class="hint lab-disclaimer">Permanent tier rewards appear beneath each Sushi name. Knowledge Bonus shows the current effect with its value and the projected next-level effect, including the 2× Perfecto effect where unlocked. The original Perfecto icon marks Perfectos; undiscovered tiers show a base Lv 1 preview only. “Ready to level” means imported EXP reaches the next-level requirement, not an automatic level-up. Missing save data remains unavailable.</p>
 </section></div>
-</main><script type="module" src="src/app.js?v=1.54.0"></script></body></html>
+</main><script type="module" src="src/app.js?v=1.55.0"></script></body></html>

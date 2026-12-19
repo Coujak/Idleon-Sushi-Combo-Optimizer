@@ -1,3 +1,4 @@
+import {fileURLToPath} from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -63,7 +64,7 @@ test("Offline searches keep the protected tier and cannot change benchmark board
 test("Research CLI reports honest results without publishing an unqualified experiment",async()=>{
  const {spawnSync}=await import("node:child_process");
  const runner=new URL("../scripts/search-combo-milestones.mjs",import.meta.url);
- const outcome=spawnSync(process.execPath,[runner.pathname,"--trials=2","--seed=421"],
+ const outcome=spawnSync(process.execPath,[fileURLToPath(runner),"--trials=2","--seed=421"],
   {encoding:"utf8",timeout:30000});
  assert.equal(outcome.status,0,outcome.stderr||outcome.stdout);
  assert.match(outcome.stdout,/Exp 13\.0 verified: 76532/);

@@ -1,8 +1,10 @@
+import {calculateKnowledgeCreationExp} from "./knowledge-creation-exp.mjs";
+import {pepperProfile} from "./perfecto-strategy.mjs";
 // Goal-specific result previews for planned Sushi upgrade purchases.
 // Only model totals supported by the existing save and known formulas.
 // A partial multiplier is never mislabeled as the full hourly production.
 import {getKnowledgeRows,getUpgradeRows,sushiUpgradeDiscounts} from "./lab-model.mjs?v=1.19.13";
-import {estimateSushiFuelEconomy} from "./perfecto-fuel.mjs?v=1.16.7";
+import {estimateSushiFuelEconomy} from "./perfecto-fuel.mjs?v=1.55.0";
 import {formatCompactNumber} from "./number-format.mjs?v=1.0.1";
 
 const finite=value=>typeof value==="number"&&Number.isFinite(value);
@@ -88,6 +90,7 @@ export function progressionGoalMetric(save,goal){
    event45:save.eventShop45===true?2:1,
    sailing39:1+artifact39,
    grid189:1+grid189Bonus/100,
+   oreMunch:1+Math.max(0,external.oreMunchSushi??0)/100,
    arcade:1+Math.max(0,external.arcadeSushi??0)/100,
    minehead:Math.max(1,Math.min(1.25,1+Math.max(0,external.mineheadSushi??0)/100)),
    atom:1+Math.max(0,external.atomSushi??0)/100,
@@ -120,34 +123,25 @@ export function progressionGoalMetric(save,goal){
   }
   if(base>0&&finite(base*global)){
    const value=base*global;
-   return make(goal,"Modeled Sushi Bucks generation / hour",
+   return {...make(goal,"Modeled Sushi Bucks generation / hour",
     value,format(value)+" Bucks/hr",
-    "Includes board, green fires, Combo, Knowledge, bundle, Event Shop, Sailing, Arcade, Atom, Minehead, Button and Research Grid multipliers supported by your IT save. Exactness depends on available pet/Research data and the active-character context; measured in-game rates remain available for calibration.");
+    "Includes board, green fires, Combo, Knowledge, bundle, Event Shop, Sailing, Ore Munch, Arcade, Atom, Minehead, Button and Research Grid multipliers supported by your IT save. Exactness depends on available pet/Research data and the active-character context; measured in-game rates remain available for calibration."),factors:{...knownExternal,combo:comboMulti,discovery:Math.pow(1.1,unique),surcharge:1+surcharge/100,knowledge:1+knowledge[0]/100,tips:1+bonus(40)/100,wage:1+wage/100,overtuned:1+overtuned/100},boardBase:base};
   }
   return make(goal,"Modeled passive Bucks multiplier",global,format(global,3)+"×",
    "Board earnings could not be reconstructed. Shows known upgrade, Combo, Knowledge and available Arcade/Atom/Research/Button modifiers; other account sources may still be missing.");
  }
  if(goal==="knowledge"){
-  const bonus=upgradeBonuses(save),knowledge=bonuses(save);
-  // Both Searing upgrades change newly created Sushi EXP: 2nd Degree
-  // increases the base EXP per creation, 3rd Degree scales all EXP.
-  // A global-only multiplier would rank 2nd Degree as having no benefit.
-  const multiplier=(1+Math.max(0,bonus(37))/10)*
-   (1+Math.max(0,knowledge[1]+bonus(38))/100);
-  return make(goal,"Modeled Knowledge EXP multiplier (created Sushi)",multiplier,
-   format(multiplier,3)+"×",
-   "Partial global EXP model for newly created Sushi. Includes 2nd and 3rd Degree Searing; plate EXP/day, Fireplace effects and other external modifiers are not a complete total.");
+  const xp=calculateKnowledgeCreationExp({upgradeRows:getUpgradeRows(save),knowledgeRows:getKnowledgeRows(save)});
+  return make(goal,"Modeled Knowledge EXP multiplier (created Sushi)",xp.regular,
+   format(xp.regular,3)+"×",
+   "Partial global calculation for created Sushi. Both Searing upgrades and Knowledge multiply separately. Fireplace and passive EXP are separate.");
  }
  if(goal==="perfecto"){
-  const peppersUnlocked=leveled(save,18)>0;
-  // Use the effective level-scaled bonus: Bottomless Shakers can be doubled.
-// Read the same modeled upgrade contribution used by the catalog and advisor.
-  const freeChance=Math.max(0,Math.min(100,upgradeBonuses(save)(21)));
-  // Pepper access is a separate yes/no unlock, not a fictional +100 percentage
-  // points. Keep the numeric metric strictly the known free-use chance.
+  const profile=pepperProfile(save,getKnowledgeRows(save),getUpgradeRows(save));
+  const freeChance=profile.free*100;
   return make(goal,"Pepper access and free Shaker chance",freeChance,
-   (peppersUnlocked?"Pepper unlocked":"Pepper locked")+" · "+format(freeChance,1)+"% free Shaker use",
-   "The numeric metric is the known free Shaker-use chance; Pepper access is a separate unlock. This is not the chance that Sushi becomes Perfecto.");
+   (profile.unlocked?"Pepper unlocked":"Pepper locked")+" · "+format(freeChance,1)+"% free Shaker use",
+   "Includes Bottomless Shakers, Knowledge and Shakin’ It up to 60%. Pepper access is a separate unlock. This is not the chance of a Perfecto.",!profile.confirmed);
  }
  return make(goal,"Goal result",null,"Unavailable","This goal has no reliable total model.");
 }

@@ -1,14 +1,15 @@
+import {checkSettledReplay} from "./settled-replay.mjs";
 import {createV6Search,screenV6Candidate,v6Budget} from "./v6-search.mjs?v=1";
-import {randomSource,mutateCandidate} from "./custom-split-search.mjs?v=6";
-import {simulateMerge,validateComboReplay,searchStaircaseCombos} from "./optimizer-core.mjs?v=1.53.1";
+import {randomSource,mutateCandidate} from "./custom-split-search.mjs?v=7";
+import {simulateMerge,validateComboReplay,searchStaircaseCombos} from "./optimizer-core.mjs?v=1.55.0";
 import {searchTacticalCombos} from "./tactical-search.mjs?v=1.9.9";
 import {createReplayController} from "./replay-controller.mjs?v=1.7.4";
 import {replayMotionTiming} from "./merge-motion.mjs?v=1.15.6";
 import {replayFlightGeometry} from "./replay-flight-geometry.mjs?v=1.18.8";
 import {buildReplayGuide,nextWindReplayStep} from "./replay-guide.mjs?v=1.18.7";
 import {buildCandidates} from "./preparation-core.mjs?v=1.9.9";
-import {getModeCandidates} from "./optimizer-modes.mjs?v=6";
-import {comboSplitPercentages} from "./combo-split-strategies.mjs?v=6";
+import {getModeCandidates} from "./optimizer-modes.mjs?v=7";
+import {comboSplitPercentages} from "./combo-split-strategies.mjs?v=7";
 import {FOUND_CONFIGURATIONS,buildFoundConfiguration} from "./found-configurations.mjs?v=1.18.0";
 import {searchLookaheadCombos} from "./lookahead-search.mjs?v=1.9.9";
 import {throwIfCancelled,yieldToUI} from "./optimizer-run.mjs?v=1.8.1";
@@ -25,9 +26,9 @@ const $=id=>document.getElementById(id);
 import {BOARD_COLUMNS,BOARD_CELLS,normalizeBoardData,layoutOptions} from "./board-geometry.mjs?v=1.42.0";
 import {windTierMaximum,clampWindTier,windTierAfterPreparedChange} from "./wind-limit.mjs?v=1.9.10";
 import {detectSushiProgress} from "./sushi-progression.mjs?v=1.17.0";
-import {initializeSushiLab} from "./lab-ui.mjs?v=1.54.0";
+import {initializeSushiLab} from "./lab-ui.mjs?v=1.55.0";
 import {formatCompactNumber} from "./number-format.mjs?v=1.0.1";
-import {parseSushiCurrencyExternal} from "./sushi-currency-external.mjs?v=1.0.0";
+import {parseSushiCurrencyExternal} from "./sushi-currency-external.mjs?v=1.55.0";
 import {sushiTierIconPath} from "./sushi-reference.mjs?v=1.16.6";
 import {countOverviewPlates,overviewTileInfo} from "./overview-helpers.mjs?v=1.19.9";
 import {getPreparedBoardSections,hasSlotLayoutChanges,preparedSectionOutlinePath,preparedOutlineCoordinates} from "./prepared-sections.mjs?v=1.17.2";
@@ -947,6 +948,13 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   $("timingStatus").textContent=timing.valid?"Timing feasible under assumptions":"Timing infeasible under assumptions";
   $("timingStatus").className=timing.valid?"timing-good":"timing-bad";
   $("timingDetails").textContent="Estimated execution: "+timing.totalDuration.toFixed(1)+"s · Tightest interval margin: "+(timing.minimumMargin===null?"—":timing.minimumMargin.toFixed(1)+"s")+" · Repositioning does not refresh the combo timer; merging does.";
+  const settled=checkSettledReplay(solution.board,result.moves,cap,chain,recommendedSlots,maxTier);
+  if(settled.firstDifference){
+    $("timingDetails").textContent+=" Waiting for each Wind cascade changes action "+settled.firstDifference+
+      (settled.blocked?". Action "+settled.blocked+" then becomes invalid.":". Settled score: "+formatCompactNumber(settled.score)+".");
+    $("timingStatus").textContent+=" · Check Wind timing";
+    $("timingStatus").className="timing-bad";
+  }
   setComboScoreBubble(false,result.score);
   $("solverMoves").textContent=verified.merges;
   $("solverRepositions").textContent=verified.repositions;

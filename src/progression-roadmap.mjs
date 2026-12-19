@@ -2,8 +2,8 @@
 // Recomputes levels, costs and priority after each simulated purchase.
 // Future income is NOT predicted: when Bucks run out we simulate saving
 // only the extra Bucks required for the next suggested purchase.
-import {getProgressionAdvice,readSushiBucks} from "./progression-advisor.mjs?v=1.17.3";
-import {progressionComparableMetric} from "./progression-impact.mjs?v=1.0.1";
+import {getProgressionAdvice,readSushiBucks} from "./progression-advisor.mjs?v=1.55.0";
+import {progressionComparableMetric} from "./progression-impact.mjs?v=1.55.0";
 import {calibratedProgressionMetric} from "./progression-calibration.mjs?v=1.17.1";
 
 export const PURCHASE_PRESETS=[5,10,25,50,100];
@@ -42,11 +42,11 @@ export function buildProgressionPurchasePlan(save,goal,requestedCount=5,{reading
   // Use the same ranking as the featured recommendation. Filtering out
   // unsupported costs prevents fabricating a numeric purchase forecast.
   const advice=getProgressionAdvice(projected,goal);
-  const candidate=advice.rows.find(item=>!item.atMax&&item.costKnown);
+  const candidate=advice.rows.find(item=>!item.atMax&&item.costKnown&&(item.impactRankable||item.importantUnlock));
   if(!candidate){
    stopReason=advice.count===0?
     "All upgrades for this goal are maxed.":
-    "No remaining upgrade has a usable cost estimate.";
+    !advice.best?"No further modeled gain for this goal.":"No remaining upgrade has a usable cost estimate.";
    break;
   }
   const price=candidate.estimatedNextCost;

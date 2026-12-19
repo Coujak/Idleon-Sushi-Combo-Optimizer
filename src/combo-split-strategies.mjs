@@ -140,6 +140,8 @@ export function buildSplitComboCandidates(positions,maxTier,cap,chainLimit=25,
     !isSplitOptimizerMode(mode))return [];
  if(mode==="simple")
   return simpleCascade(sorted,maxTier,cap,chainLimit,selectedBase,protectHighest);
+ // A split requires a supply ingredient and a merge pair in addition to the protected anchor.
+ if(sorted.length-(protectHighest?1:0)<3)return [];
  const candidates=[];
  const profiles=[
   {label:"balanced",peakFactor:.56,stages:3,stageBias:"equal",reserveCurve:"linear"},
