@@ -8,7 +8,7 @@ import {normalizeKnowledgeCycleOptions}
  from "./knowledge-cycle-optimizer.mjs?v=1.0.6";
 import {goalEstimate} from "./knowledge-phase-guide.mjs?v=1";
 const $=id=>document.getElementById(id);
-const createKnowledgeWorker=()=>new Worker(new URL("./knowledge-cycle-worker.mjs?v=1.1.0",
+const createKnowledgeWorker=()=>new Worker(new URL("./knowledge-cycle-worker.mjs?v=1.1.1",
  import.meta.url),{type:"module"});
 const elem=(tag,cls="",value)=>{
  const node=document.createElement(tag);
@@ -132,7 +132,7 @@ export function initializeKnowledgeLevelingUI(getSave){
   const {needed,fills,uniform}=goalEstimate(p);
   const label=(needed===null?"Count pending":(!uniform&&!p.completed?"≈ ":"")+number(needed)+" T"+p.targetTier+
    (needed===1?" creation":" creations"))+" ["+(fills===null||p.blocked?"fills unknown":
-    (fills?"~":"")+number(fills)+(fills===1?" board fill":" board fills"))+"]";
+    (fills?"~":"")+number(fills)+(fills===1?" refill round":" refill rounds"))+"]";
   return {label,needed};
  }
  const pos=i=>"R"+(Math.floor(i/15)+1)+"C"+(i%15+1);
@@ -152,7 +152,8 @@ export function initializeKnowledgeLevelingUI(getSave){
    metric("Active time · est.",p.completed?formatHours(p.cycleSeconds/3600):
     p.blocked?"Unavailable":formatHours(row.activeExpPerHour>0?row.remaining/row.activeExpPerHour:null)));
   summary.append(heading,grid);
-  if(!p.completed)addNote(summary,"Partial simulation · "+number(p.targetCreated)+" target creations in "+
+  if(p.completed)addNote(summary,"Level reached in the simulation. Each refill round uses only the slots available at that point. Actual rolls may vary.");
+  if(!p.completed)addNote(summary,(p.previewReason?p.previewReason+" ":"")+"Partial simulation · "+number(p.targetCreated)+" target creations in "+
    p.roundsCompleted+" fills. "+(p.blocked?"No further legal refill was found.":p.targetCreated?
     "Fill and time estimates use this sample.":"No target creation yet. The required count assumes pink fireplaces."),"lab-kp-warning");
   if(p.pinkFireplaces?.requiresPinkActivation)addNote(summary,"Switch columns "+
@@ -354,7 +355,7 @@ export function initializeKnowledgeLevelingUI(getSave){
    activeHeading.append(expBadges,created);
    activeContent.append(activeHeading);
    // Green is saved Knowledge EXP; blue is projected active EXP.
-   let expBar=null,projected=null,initialPct=0;
+   let expBar=null,projected=null,initialPct=0,percent=null;
    if(Number.isFinite(entry.xp)&&Number.isFinite(entry.xpReq)&&entry.xpReq>0){
     initialPct=Math.max(0,Math.min(100,entry.xp/entry.xpReq*100));
     const progressWrap=elem("div","lab-kp-tier-exp");
@@ -362,7 +363,8 @@ export function initializeKnowledgeLevelingUI(getSave){
     const label=elem("small","lab-kp-tier-exp-current",
      "Current Lv "+entry.level+" · "+compact(entry.xp)+
      " / "+compact(entry.xpReq)+" EXP");
-    label.append(elem("b","kg-pct",initialPct.toFixed(1)+"%"));
+    percent=elem("b","kg-pct",initialPct.toFixed(1)+"%");
+    label.append(percent);
     expBar=elem("div","lab-kp-tier-exp-bar");
     expBar.setAttribute("role","progressbar");
     expBar.setAttribute("aria-label","Projected Knowledge EXP for T"+entry.tier);
@@ -387,7 +389,7 @@ export function initializeKnowledgeLevelingUI(getSave){
    active.append(activeContent);
    active.title="Projected active gain for the simulated fills";
    activeExpDisplays.set(entry.tier,{gained,created,expBar,projected,
-    levelStatus,focusGoal,
+    levelStatus,focusGoal,percent,
     initialPct,xpReq:entry.xpReq,xp:entry.xp,level:entry.level});
    const totalRate=elem("td","kg-rate",rate(entry.expPerHour));
    if(entry.passiveExpPerDay>0)totalRate.append(elem("small","kg-sub",compact(entry.passiveExpPerDay/24)+" passive/hr"));
@@ -416,6 +418,8 @@ export function initializeKnowledgeLevelingUI(getSave){
      Math.max(0,Math.min(100-display.initialPct,
       (projection.projectedPercent??display.initialPct)-display.initialPct));
     display.projected.style.width=additional+"%";
+    display.percent.textContent=display.initialPct.toFixed(1)+"% → "+
+     (leveled?"100%":Math.min(99.9,display.initialPct+additional).toFixed(1)+"%");
     display.expBar.setAttribute("aria-valuenow",
      String(Math.round((display.initialPct+additional)*10)/10));
     display.levelStatus.classList.toggle("hidden",!leveled);
@@ -473,7 +477,10 @@ export function initializeKnowledgeLevelingUI(getSave){
     if(worker!==search)return; // A new search replaced this one.
     const msg=event.data;
     if(msg?.progress){
-     if(msg.phase==="goal"){loadBar.removeAttribute("value");loadText.textContent=msg.count+" target creations simulated…";}
+     if(msg.phase==="goal"){
+      loadBar.max=100;loadBar.value=Math.min(100,100*msg.xp/msg.required);
+      loadText.textContent=number(msg.count)+" target creations · "+loadBar.value.toFixed(1)+"% of level EXP";
+     }
      if(msg.phase==="search")updateProgress(msg.completed,msg.total);
      return;
     }
@@ -488,7 +495,7 @@ export function initializeKnowledgeLevelingUI(getSave){
     result=plan;
     renderSummary(plan);resetFilters();renderGuide(plan);renderPassive(plan);
     replay.classList.remove("hidden");
-    status.textContent=plan.completed?"Plan ready · next Knowledge level":"Estimated from "+plan.roundsCompleted+" fills";
+    status.textContent=plan.completed?"Plan ready · T"+plan.targetTier+" reaches Lv "+(goalEstimate(plan).row.level+1):"Estimated from "+plan.roundsCompleted+" fills";
    };
    search.onerror=event=>{
     if(worker!==search)return;
@@ -509,3 +516,4 @@ export function initializeKnowledgeLevelingUI(getSave){
  clearAndPrompt();
  return {refresh:clearAndPrompt};
 }
+
