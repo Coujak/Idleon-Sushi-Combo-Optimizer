@@ -1813,3 +1813,6 @@ $("runFoundConfiguration").addEventListener("click",()=>{
  const foundId=$("foundConfiguration").value;
  if(foundId)executeConfiguredSearch(foundId);
 });
+
+// All startup controls and planners are now initialized.
+document.dispatchEvent(new Event("lab-ready"));

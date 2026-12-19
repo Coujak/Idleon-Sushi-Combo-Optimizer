@@ -1,5 +1,21 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idleon Sushi Station Lab</title><link rel="icon" type="image/png" sizes="160x160" href="assets/sushi-station-lab-logo.png?v=1"><link rel="apple-touch-icon" href="assets/sushi-station-lab-logo.png?v=1"><link rel="stylesheet" href="styles.css?v=1.55.0"><link rel="stylesheet" href="knowledge-guide.css?v=2"><style>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idleon Sushi Station Lab</title><link rel="icon" type="image/png" sizes="160x160" href="assets/sushi-station-lab-logo.png?v=1"><link rel="apple-touch-icon" href="assets/sushi-station-lab-logo.png?v=1"><style>
+/* Render the first frame before the full stylesheets and module graph arrive. */
+#labBoot{position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:14px;background:radial-gradient(ellipse at center,#12302f 0,#0b151f 48%,#080f18 100%);color:#eff9f6;font:600 15px/1.4 system-ui,sans-serif;text-align:center;padding:24px}
+#labBoot img{animation:lab-float 1.8s ease-in-out infinite}
+#labBoot strong{font-size:clamp(23px,5vw,32px);letter-spacing:-.04em}
+#labBoot em{color:#85e9bd;font-style:normal}
+#labBootStatus{color:#aec8d3;font-weight:500}
+#labBootTrack{width:166px;height:4px;overflow:hidden;border-radius:8px;background:#25434a}
+#labBootTrack::before{content:"";display:block;height:100%;width:40%;border-radius:inherit;background:#85e9bd;animation:lab-track 1.35s ease-in-out infinite alternate}
+#labBootFailed{color:#ffdf99;text-decoration:underline;text-underline-offset:4px}
+#labBoot [hidden]{display:none}
+#labBoot.done{opacity:0;pointer-events:none;transition:opacity .18s ease-out}
+#labBoot.failed img{animation:none}
+@keyframes lab-track{to{transform:translateX(150%)}}
+@keyframes lab-float{50%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){#labBoot img,#labBootTrack::before{animation:none}#labBootTrack::before{width:100%}#labBoot.done{transition:none}}
+
 .hero #labVersion{vertical-align:middle;white-space:nowrap;display:inline-block;padding:4px 9px;border:1px solid #397865;border-radius:999px;background:#102d29;color:#a4f3d3;font:650 13px/1.2 system-ui,sans-serif;letter-spacing:.02em}
 .hero #labVersion[hidden]{display:none}
 .da-release{border:1px solid #387665;border-radius:14px;padding:16px;background:#102b2b;color:#e0fff5;margin:12px 0}
@@ -10,7 +26,40 @@
 .da-choice{background:#11212e;padding:12px;border-radius:9px;display:grid;gap:4px;font-size:.88rem}
 .da-choice span{font-variant-numeric:tabular-nums;font-size:.82rem}
 </style></head>
-<body><main class="shell"><header class="hero"><div class="hero-copy"><div class="eyebrow hero-eyebrow"><span class="eyebrow-dot"></span> IDLEON · SUSHI STATION TOOLKIT</div><h1>Sushi Station <span>Lab <small id="labVersion" hidden title="Loaded Sushi Station Lab version"></small></span></h1><p>Your Sushi Station companion: explore your account, plan the next upgrade, study knowledge tiers, and optimize your Combo Meter.</p><div class="hero-chips"><span>✦ Account overview</span><span>↗ Combo Meter planner</span><span>◈ Upgrade & Knowledge guides</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-orbit"></div><img src="assets/sushi-station-lab-logo.png?v=1" alt=""></div></header>
+<body>
+<div id="labBoot">
+ <img src="assets/sushi-station-lab-logo.png?v=1" width="100" height="100" alt="">
+ <strong>Sushi Station <em>Lab</em></strong>
+ <div id="labBootTrack" aria-hidden="true"></div>
+ <div id="labBootStatus" role="status">Loading your toolkit…</div>
+ <a id="labBootFailed" href="" hidden>Reload page</a>
+ <noscript>Enable JavaScript to use the planners.</noscript>
+</div>
+<script>
+(()=>{
+ const boot=document.getElementById("labBoot");
+ function failed(){
+  if(boot.classList.contains("done"))return;
+  boot.classList.add("failed");
+  document.getElementById("labBootStatus").textContent="The toolkit is taking longer than expected.";
+  document.getElementById("labBootTrack").hidden=true;
+  document.getElementById("labBootFailed").hidden=false;
+ }
+ const timer=setTimeout(failed,15000);
+ document.addEventListener("lab-ready",()=>{
+  clearTimeout(timer);
+  document.querySelector("main.shell").removeAttribute("inert");
+  boot.classList.add("done");
+  boot.setAttribute("aria-hidden","true");
+  setTimeout(()=>boot.remove(),200);
+ },{once:true});
+ document.addEventListener("error",event=>{
+  if(event.target?.id==="labEntry")failed();
+ },true);
+})();
+</script>
+<link rel="stylesheet" href="styles.css?v=1.55.0"><link rel="stylesheet" href="knowledge-guide.css?v=2">
+<main class="shell" inert><header class="hero"><div class="hero-copy"><div class="eyebrow hero-eyebrow"><span class="eyebrow-dot"></span> IDLEON · SUSHI STATION TOOLKIT</div><h1>Sushi Station <span>Lab <small id="labVersion" hidden title="Loaded Sushi Station Lab version"></small></span></h1><p>Your Sushi Station companion: explore your account, plan the next upgrade, study knowledge tiers, and optimize your Combo Meter.</p><div class="hero-chips"><span>✦ Account overview</span><span>↗ Combo Meter planner</span><span>◈ Upgrade & Knowledge guides</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-orbit"></div><img src="assets/sushi-station-lab-logo.png?v=1" alt=""></div></header>
 <nav class="lab-navigation" aria-label="Sushi Station sections" role="tablist">
 <button type="button" class="lab-nav-button" role="tab" data-lab-target="overview" aria-controls="lab-overview" aria-selected="true">Overview</button>
 <button type="button" class="lab-nav-button" role="tab" data-lab-target="planners" aria-controls="lab-planners" aria-selected="false" aria-disabled="true" aria-describedby="labNavigationHint" title="Import a Sushi Station JSON save to unlock" disabled>Planners</button>
@@ -546,4 +595,4 @@
  <p id="labKnowledgeEmpty" class="hint lab-empty-state hidden">No Sushi tiers match the selected filters.</p>
  <p class="hint lab-disclaimer">Permanent tier rewards appear beneath each Sushi name. Knowledge Bonus shows the current effect with its value and the projected next-level effect, including the 2× Perfecto effect where unlocked. The original Perfecto icon marks Perfectos; undiscovered tiers show a base Lv 1 preview only. “Ready to level” means imported EXP reaches the next-level requirement, not an automatic level-up. Missing save data remains unavailable.</p>
 </section></div>
-</main><script type="module" src="src/app.js?v=1.55.2"></script></body></html>
+</main><script id="labEntry" type="module" src="src/app.js?v=1.55.3"></script></body></html>

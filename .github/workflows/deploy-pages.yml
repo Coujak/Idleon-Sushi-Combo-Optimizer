@@ -27,7 +27,7 @@ jobs:
       - name: Prepare static website
         run: |
           mkdir -p _site
-          cp index.html styles.css .nojekyll _site/
+          cp index.html styles.css knowledge-guide.css .nojekyll _site/
           cp -R src assets _site/
           test -f _site/src/experimental9-preparation.mjs
           test -f _site/index.html
