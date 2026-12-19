@@ -3,10 +3,10 @@
 // actual 2-to-1 merges (including verified Heat of the East Wind events).
 // Starting sushi > cooked tier must be prepared normally; their exponentially
 // larger ingredient cost is charged against the shared recipe budget.
-import {simulateMerge} from "./optimizer-core.mjs?v=1.53.0";
-import {sushiDirectCookFuel,affordableSushiCookingTiers} from "./perfecto-fuel.mjs?v=1.53.0";
+import {simulateMerge} from "./preparation-physics.mjs?v=1.53.1";
+import {sushiDirectCookFuel,affordableSushiCookingTiers} from "./perfecto-fuel.mjs?v=1.53.1";
 import {certifiedWindTierRecipe} from "./perfecto-wind-certificate.mjs?v=1.21.1";
-import {certifiedPerfectoSupportCascade} from "./perfecto-support-cascade.mjs?v=1.53.0";
+import {certifiedPerfectoSupportCascade} from "./perfecto-support-cascade.mjs?v=1.53.1";
 
 const N=120;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));

@@ -1,9 +1,9 @@
 // Physically replay a long-chain East Wind staircase, using the same
 // simulator as Combo Meter. Input ingredients are made highest-to-lowest,
 // protecting all prepared sushi at every subsequent stage.
-import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs?v=1.53.0";
+import {simulateMerge,simulateRelocation} from "./preparation-physics.mjs?v=1.53.1";
 import {certifiedWindTierRecipe} from "./perfecto-wind-certificate.mjs?v=1.21.1";
-import {createPerfectoConstructionReplay} from "./perfecto-construction-replay.mjs?v=1.53.0";
+import {createPerfectoConstructionReplay} from "./perfecto-construction-replay.mjs?v=1.53.1";
 
 const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const zeroTiles=board=>Array.from(board,t=>t>0?t-1:-1);

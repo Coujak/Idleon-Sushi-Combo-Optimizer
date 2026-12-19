@@ -1,12 +1,12 @@
-import {shapes,routeReplay,splitForecast} from "./perfecto-strategy.mjs?v=1.53.0";
+import {shapes,routeReplay,splitForecast} from "./perfecto-strategy.mjs?v=1.53.1";
 // Perfecto Planner presentation. Only actionable target/protection controls remain.
 // The optimizer chooses its own final copy count and prepared arrangement.
 import {sushiTierIconPath} from "./sushi-reference.mjs?v=1.16.6";
 import {PLANNER_SUBTABS,PLANNER_TAB_KEY,readSubtab,rememberSubtab} from "./navigation-preferences.mjs?v=1.0.0";
 import {numberText} from "./lab-model.mjs?v=1.19.13";
-import {availablePerfectoTargets,getPerfectoPlanner,perfectoKnowledgeMilestones} from "./perfecto-planner.mjs?v=1.53.0";
+import {availablePerfectoTargets,getPerfectoPlanner,perfectoKnowledgeMilestones} from "./perfecto-planner.mjs?v=1.53.1";
 import {perfectoRecipeStages,perfectoFinalMergeIndex,perfectoRecipeIntegrity} from "./perfecto-recipe-guide.mjs?v=1.23.0";
-import {createPerfectoInPlaceReplay} from "./perfecto-in-place-replay.mjs?v=1.53.0";
+import {createPerfectoInPlaceReplay} from "./perfecto-in-place-replay.mjs?v=1.53.1";
 import {perfectoWindAnimationFrames} from "./perfecto-wind-animation.mjs?v=1.31.0";
 
 const $=id=>document.getElementById(id);

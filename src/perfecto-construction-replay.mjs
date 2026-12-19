@@ -1,7 +1,7 @@
 // Simulator-validated replay of building the LAST target copy on a staging
 // board. Earlier completed targets are parked; this is deliberately not a
 // fabricated full account-to-final-board action sequence.
-import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs?v=1.53.0";
+import {simulateMerge,simulateRelocation} from "./preparation-physics.mjs?v=1.53.1";
 
 const LENGTH=120;
 export function createPerfectoConstructionReplay(save,search,target,

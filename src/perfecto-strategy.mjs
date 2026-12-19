@@ -1,5 +1,5 @@
-import {simulateMerge} from "./optimizer-core.mjs?v=1.53.0";
-import {sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.53.0";
+import {simulateMerge} from "./preparation-physics.mjs?v=1.53.1";
+import {sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.53.1";
 
 export const shapes=["Purple Diamond","Blue Circle","Green Microsquare","Cyan Hexagon","Golden Rectangle","Orange Star","Maroon Triangle","White Moon","Pink Heart","Bat Symbol"];
 const boosts=[25,15,50,20,20,35,25,30,35,60];

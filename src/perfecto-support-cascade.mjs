@@ -6,7 +6,7 @@
 // This consumes no Salt, respects the 25-step Wind cap, and permits the
 // target in the adjacent construction cell to remain untouched.
 import {certifiedWindTierRecipe} from "./perfecto-wind-certificate.mjs?v=1.21.1";
-import {sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.53.0";
+import {sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.53.1";
 
 export function certifiedPerfectoSupportCascade(sourceTier,finalTiers,windCap,guaranteed=0){
  const source=Number(sourceTier),cap=Number(windCap);

@@ -3,8 +3,8 @@
 // It is never permitted to borrow a completed T62 as scratch space.
 // The final sushi is parked next to the workspace, and the exact support
 // staircase is rebuilt using a separately verified cascading construction.
-import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs?v=1.53.0";
-import {replayPerfectoSupportCascadeWithExtras} from "./perfecto-cascade-replay.mjs?v=1.53.0";
+import {simulateMerge,simulateRelocation} from "./preparation-physics.mjs?v=1.53.1";
+import {replayPerfectoSupportCascadeWithExtras} from "./perfecto-cascade-replay.mjs?v=1.53.1";
 
 const SIZE=120;
 const fail=reason=>({available:false,reason});

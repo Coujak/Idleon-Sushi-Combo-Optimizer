@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pepperSupply,pepperProfile,cookProfile,splitForecast,importedRoute} from '../src/perfecto-strategy.mjs';
-import {simulateMerge,simulateRelocation,validateComboReplay} from '../src/optimizer-core.mjs';
+import {simulateMerge,simulateRelocation} from '../src/preparation-physics.mjs';
+import {validateComboReplay} from '../src/optimizer-core.mjs';
 import {searchCombos} from '../src/merge-search.mjs';
 import {sushiDirectCookFuel,affordableSushiCookingTiers} from '../src/perfecto-fuel.mjs';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);

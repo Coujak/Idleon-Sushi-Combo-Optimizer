@@ -7,7 +7,7 @@
 // Above the account's Wind tier limit, this builds many (WindCap+1) sushi
 // and combines them with ordinary legal merges. All steps are simulated;
 // no Salt, fictional ingredients, or invisible tile deletion is assumed.
-import {simulateMerge,simulateRelocation} from "./optimizer-core.mjs?v=1.53.0";
+import {simulateMerge,simulateRelocation} from "./preparation-physics.mjs?v=1.53.1";
 
 const SIZE=120;
 const unavailable=reason=>({available:false,reason,mode:"recycling"});

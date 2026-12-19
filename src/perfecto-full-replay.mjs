@@ -2,10 +2,10 @@
 // The repeated target-copy construction reuses one simulator-validated trace:
 // the viewer can seek through millions of logical steps without materializing
 // a copy of every 120-cell board for every repeated target.
-import {simulateRelocation} from "./optimizer-core.mjs?v=1.53.0";
+import {simulateRelocation} from "./preparation-physics.mjs?v=1.53.1";
 import {certifiedWindTierRecipe} from "./perfecto-wind-certificate.mjs";
-import {createPerfectoConstructionReplay} from "./perfecto-construction-replay.mjs?v=1.53.0";
-import {replayPerfectoSupportCascadeWithExtras} from "./perfecto-cascade-replay.mjs?v=1.53.0";
+import {createPerfectoConstructionReplay} from "./perfecto-construction-replay.mjs?v=1.53.1";
+import {replayPerfectoSupportCascadeWithExtras} from "./perfecto-cascade-replay.mjs?v=1.53.1";
 
 const N=120;
 const fail=reason=>({available:false,reason});
