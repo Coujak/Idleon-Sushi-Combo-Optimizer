@@ -1,17 +1,17 @@
 // Search legal cook/merge/park rotations from freshly DESIGNED preparation
 // scenarios. The imported board provides account constraints, not ingredients.
-import {simulateContinuousKnowledgeRotation} from "./knowledge-continuous-rotation.mjs?v=1.53.1";
-import {estimateKnowledgeRefillFuel} from "./knowledge-fuel-safety.mjs?v=1.0.1";
+import {simulateContinuousKnowledgeRotation} from "./knowledge-continuous-rotation.mjs?v=1.55.2";
+import {estimateKnowledgeRefillFuel,sessionFuel} from "./knowledge-fuel-safety.mjs?v=1.55.0";
 import {
  designKnowledgeStartingBoard,importKnowledgeStartingBoard,captureKnowledgePreparedBoard
 } from "./knowledge-board-design.mjs?v=1.0.1";
 import {
  passivePlateBases,projectPassiveKnowledge,recommendPassiveKnowledgeLayout
 } from "./knowledge-passive-layout.mjs?v=1.0.2";
-import {estimateSushiFuelEconomy,sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.53.1";
+import {estimateSushiFuelEconomy,sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.55.0";
 import {getKnowledgeRows,getUpgradeRows} from "./lab-model.mjs?v=1.19.15";
 import {getSushiDashboardMetrics} from "./dashboard-metrics.mjs?v=1.0.2";
-import {normalizeKnowledgeCycleOptions} from "./knowledge-cycle-optimizer.mjs?v=1.0.6";
+import {normalizeKnowledgeCycleOptions} from "./knowledge-cycle-optimizer.mjs?v=1.55.2";
 import {inspectKnowledgePinkFireplaces} from "./knowledge-pink-fireplaces.mjs?v=1.0.0";
 import {calculateKnowledgeCreationExp} from "./knowledge-creation-exp.mjs?v=1.0.2";
 
@@ -278,8 +278,13 @@ export function optimizeKnowledgeRotation(save,rawOptions={},onProgress=null){
     const activeSeconds=rotation.cooks*options.secondsPerCook+
      (rotation.merges+rotation.moves)*options.secondsPerMerge+
      rotation.windEvents*.25;
-    const fuelWaitSeconds=rotation.fuel*3600/fuelRate;
-    const durationSeconds=Math.max(activeSeconds,fuelWaitSeconds);
+    const session=sessionFuel(rotation.frames,{capacity:economy.capacity,
+     startingFuel:economy.currentFuel,generationPerHour:fuelRate,
+     secondsPerCook:options.secondsPerCook,secondsPerMerge:options.secondsPerMerge});
+    if(!session.possible)continue;
+    fuelSafety.session=session;
+    const fuelWaitSeconds=session.wait;
+    const durationSeconds=activeSeconds+fuelWaitSeconds;
     if(!(durationSeconds>0))continue;
     const passiveOpts={...plateBases,lithiumUnlocked:xp.lithiumEnabled,
      lithiumMultiplier:xp.lithium,globalMultiplier:xp.globalMultiplier};

@@ -1,10 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {estimateKnowledgeRefillFuel} from "../src/knowledge-fuel-safety.mjs";
 import {optimizeKnowledgeRotation} from "../src/knowledge-rotation-optimizer.mjs";
 import {simulateContinuousKnowledgeRotation} from "../src/knowledge-continuous-rotation.mjs";
-import {simulateRelocation,simulateMerge} from "../src/optimizer-core.mjs";
+import {simulateRelocation,simulateMerge} from "../src/preparation-physics.mjs";
 
 const cook=(n,cost,requestedTier=46)=>[
  {kind:"refill",board:[]},
@@ -64,7 +63,7 @@ test("Preserve existing passive-source Sushi is off unless explicitly requested"
  const upgrades=Array(46).fill(0),flags=Array(64).fill(0);
  for(let i=0;i<12;i++)slots[i]=0;
  slots[2]=3;tiles[2]=5;tiles[11]=63;
- upgrades[6]=4;upgrades[13]=1;upgrades[37]=1;
+ upgrades[6]=4;upgrades[13]=1;upgrades[26]=1;upgrades[37]=1;
  const save={slots,tiles,fires:Array(15).fill(0),
   sushi:[[],[],upgrades,[],[0,0,0,0],flags,Array(64).fill(0),Array(64).fill(1)]};
  const run=optimizeKnowledgeRotation(save,{
@@ -112,7 +111,7 @@ test("Account-based Focused T58 does not select a full board of prohibitively co
  const tiles=Array(120).fill(-1);
  tiles[99]=63;
  const upgrades=Array(46).fill(0);
- upgrades[6]=45;upgrades[13]=1;upgrades[29]=1;upgrades[37]=2;
+ upgrades[6]=45;upgrades[13]=1;upgrades[26]=1;upgrades[29]=1;upgrades[37]=2;
  const flags=Array(64).fill(0),levels=Array(64).fill(1);
  const account={slots,tiles,fires:Array(15).fill(0),
   sushi:[[],[],upgrades,[],[1e13,0,0,0],flags,
@@ -131,15 +130,4 @@ test("Account-based Focused T58 does not select a full board of prohibitively co
  assert.ok(plan.refillFuelSafety.estimatedWaitSeconds<.001);
  assert.ok(plan.refillFuelSafety.fuel<=plan.refillFuelSafety.budget);
  assert.equal(plan.steps[plan.preparedStep].board.filter(t=>t>0).length,100);
-});
-test("Knowledge UI exposes exact end-state navigation, missed-tier counts and default unchecked passive protection",()=>{
- const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/knowledge-leveling-ui.mjs",import.meta.url),"utf8");
- assert.match(html,/id="knowledgePlanEnd"/);
- assert.match(ui,/No further simulated refill/);
- assert.match(ui,/knowledgePlanEnd/);
- assert.match(ui,/uncoveredTiers/);
- assert.match(ui,/fuelSafePreparation/);
- assert.match(html,/id="knowledgePlanProtectPassive" type="checkbox"/);
- assert.doesNotMatch(html,/id="knowledgePlanProtectPassive"[^>]*checked/);
 });

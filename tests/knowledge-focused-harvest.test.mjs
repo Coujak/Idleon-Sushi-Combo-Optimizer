@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {simulateMerge,simulateRelocation,validateComboReplay}
- from "../src/optimizer-core.mjs";
+import {simulateMerge,simulateRelocation}
+ from "../src/preparation-physics.mjs";
 import {simulateContinuousKnowledgeRotation}
  from "../src/knowledge-continuous-rotation.mjs";
 import {nextKnowledgeHarvestStep,nextKnowledgeTargetCreationStep}

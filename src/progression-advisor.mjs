@@ -2,7 +2,7 @@
 // game-wide upgrades with different units cannot be compared as true ROI.
 // Keep the ranking deterministic, budget-aware, and honest about missing data.
 import {getUpgradeRows,upgradeAffordability} from "./lab-model.mjs?v=1.19.13";
-import {progressionComparableMetric} from "./progression-impact.mjs?v=1.0.1";
+import {progressionComparableMetric} from "./progression-impact.mjs?v=1.55.0";
 
 export const PROGRESSION_SORT_OPTIONS=[
  {value:"recommended",label:"Recommended priority"},
@@ -137,7 +137,7 @@ export function getProgressionAdvice(save,goal,{
  const all=getUpgradeRows(save).filter(u=>u.goals.includes(goal)&&u.maxLevel>0)
   .map(u=>deriveUpgrade(save,u,bucks,goal,baseline));
  const buyable=all.filter(u=>!u.atMax);
- const priority=buyable.slice().sort(sortRecommended);
+ const priority=buyable.filter(u=>u.impactRankable||u.importantUnlock).sort(sortRecommended);
  const best=priority[0]??null;
  // A roadmap is a snapshot of independent next-level choices, not a
  // hypothetical multi-purchase forecast that assumes new Bucks or discounts.

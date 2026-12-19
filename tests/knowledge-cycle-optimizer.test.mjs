@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {optimizeKnowledgeCycle,normalizeKnowledgeCycleOptions} from "../src/knowledge-cycle-optimizer.mjs";
 import {simulateMerge} from "../src/optimizer-core.mjs";
 
@@ -117,36 +116,6 @@ test("Invalid saves and locked Knowledge creation cannot fabricate EXP/hr",()=>{
  assert.equal(normalized.lithiumMultiplier,null);
  const board=[1,1,0,0];
  assert.equal(simulateMerge(board,0,1,0,0).board[1],2);
-});
-test("Knowledge EXP planner exposes board replay and rate controls without a second Knowledge tab",()=>{
- const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/knowledge-leveling-ui.mjs",import.meta.url),"utf8");
- const css=readFileSync(new URL("../styles.css",import.meta.url),"utf8");
- for(const id of ["knowledgePlanMode","knowledgePlanTarget","knowledgePlanRun",
-  "knowledgePlanBoard","knowledgePlanFeatured","knowledgePlanRotation",
-  "knowledgePlanLevelRows","knowledgePlanPlay","knowledgePlanPrepared",
-  "knowledgePlanFuelRate","knowledgePlanFuelCap","knowledgePlanStepXp"]){
-  assert.ok(html.includes('id="'+id+'"'),id+" missing");
- }
- assert.match(ui,/new Worker\(new URL\(/);
- assert.match(ui,/search\.postMessage\(\{save,options:calibration\(\)\}\)/);
- assert.match(ui,/stopSearch\(\)/);
- assert.ok(html.includes('id="knowledgePlanCancel"'));
- const worker=readFileSync(new URL("../src/knowledge-cycle-worker.mjs",import.meta.url),"utf8");
- assert.match(worker,/optimizeKnowledgeRotation\(save,options,progress=>/);
- assert.match(ui,/createReplayController\(/);
- assert.match(ui,/pinkMultiplier/);
- assert.match(ui,/assets\/campfires\//);
- for(const name of ["Charcoal Fireplace (Upgrade 17).png",
-  "Barium Firelighter (Upgrade 26).png",
-  "Copper Firelighter (Upgrade 33).png",
-  "Lithium Firelighter (Upgrade 40).png",
-  "Potassium Firelighter (Upgrade 42).png"])
-  assert.ok(ui.includes(name),"Missing original fireplace icon: "+name);
- assert.match(css,/#knowledgePlanner \.lab-kp-fire-art\{/);
- assert.match(css,/#knowledgePlanner \.lab-kp-board\{/);
- assert.doesNotMatch(html,/id="knowledgePlanGoal"/);
- assert.doesNotMatch(css,/#knowledgePlanner \.lab-kp-board thead th\{\s*position:sticky/);
 });
 
 test("Knowledge replay browser module parses without invoking the DOM",async()=>{

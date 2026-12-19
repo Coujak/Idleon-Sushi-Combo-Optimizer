@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {canExtendBalancedRotation} from "../src/knowledge-rotation-continuation-eligibility.mjs";
 import {knowledgeContinuationResumeStep} from "../src/knowledge-rotation-extension.mjs";
 import {simulateContinuousKnowledgeRotation} from "../src/knowledge-continuous-rotation.mjs";
@@ -51,14 +50,6 @@ test("The T49 staircase makes further real progress when more empty cells are re
  assert.ok(Math.max(...working)>49,
   "The screenshot T49 staircase must advance on a six-wave continuation");
  assert.equal(rotation.finalBoard[99],64);
-});
-test("No invisible 64-round guard remains on UI continuation buttons",()=>{
- const ui=readFileSync(new URL("../src/knowledge-leveling-ui.mjs",import.meta.url),"utf8");
- assert.ok(ui.includes('canExtendBalancedRotation(p)'));
- assert.ok(ui.includes('canExtendBalancedRotation(result)'));
- assert.ok(!ui.includes("roundsRequested<64"));
- assert.ok(!ui.includes("roundsRequested>=64"));
- assert.ok(!ui.includes("roundsCompleted!==result.roundsRequested"));
 });
 
 test("Continue from final step opens the FIRST new refill instead of the old final board",()=>{

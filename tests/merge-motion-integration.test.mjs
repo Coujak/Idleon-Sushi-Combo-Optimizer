@@ -2,16 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 
-const app=readFileSync(new URL("../src/app.js",import.meta.url),"utf8");
-const css=readFileSync(new URL("../styles.css",import.meta.url),"utf8");
+const app=readFileSync(new URL("../src/app.js",import.meta.url),"utf8").replaceAll("\r\n","\n");
+const css=readFileSync(new URL("../styles.css",import.meta.url),"utf8").replaceAll("\r\n","\n");
 
 test("Replay shows the source board while the picked sushi moves into place",()=>{
  assert.ok(app.includes("drawFrame(before,move)"));
  assert.ok(app.includes("flightGhost=sourceTile.cloneNode(true)"));
  assert.ok(app.includes("sourceTile.classList.add(\"merge-source-lifted\")"));
  assert.ok(app.includes("flightGhost.animate(["));
- assert.ok(app.includes("if(epoch===flightEpoch)finishFlight()"));
- assert.ok(app.includes("drawFrame(move.board,move,{resolved:true,timing})"));
+ assert.ok(app.includes("if(epoch===flightEpoch)landFlight(before,move,timing)"));
+ assert.ok(app.includes("drawFrame(move.board,move,{resolved:true,timing,preview:false})"));
 });
 test("Seeking, cleanup, and resize stop an obsolete animation safely",()=>{
  assert.ok(app.includes("function cancelFlight(){"));

@@ -10,7 +10,7 @@ const fail=reason=>({available:false,reason});
 // Verify EVERY cook in the replay against the player's direct-cooking limit.
 export function validatePerfectoReplayCooking(replay,cookableTier){
  const upper=Number(cookableTier);
- if(!Number.isInteger(upper)||upper<1||upper>64)
+ if(!Number.isInteger(upper)||upper<1||upper>46)
   return {ok:false,reason:"The highest directly cookable tier is unavailable."};
  if(!replay?.available)return {ok:false,reason:replay?.reason??"Replay is unavailable."};
  // A partial replay can start with previously prepared higher-tier ingredients.

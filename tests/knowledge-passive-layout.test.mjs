@@ -4,7 +4,7 @@ import {
  projectPassiveKnowledge,recommendPassiveKnowledgeLayout,passiveProtectedIndices
 } from "../src/knowledge-passive-layout.mjs";
 import {simulateContinuousKnowledgeRotation} from "../src/knowledge-continuous-rotation.mjs";
-import {simulateMerge,simulateRelocation} from "../src/optimizer-core.mjs";
+import {simulateMerge,simulateRelocation} from "../src/preparation-physics.mjs";
 
 const setup=()=>{
  const board=Array(120).fill(0),slots=Array(120).fill(-1);

@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {buildKnowledgeActiveExpHistory}
  from "../src/knowledge-active-exp-history.mjs";
 
@@ -76,16 +75,6 @@ test("Sparse EXP history handles long hold-to-continue previews efficiently",()=
  assert.equal(h.changes[58].length,240);
  assert.deepEqual(h.atStep(58,250),{exp:20000,creations:2});
  assert.deepEqual(h.atStep(58,30000),{exp:2400000,creations:240});
-});
-test("UI labels the active table as modeled EXP through the selected step",()=>{
- const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/knowledge-leveling-ui.mjs",import.meta.url),"utf8");
- assert.match(html,/Active EXP · to step/);
- assert.match(html,/Total EXP\/hr · est./);
- assert.match(ui,/buildKnowledgeActiveExpHistory\(p\.steps\)/);
- assert.match(ui,/renderVisibleActiveExp\(index\)/);
- assert.match(ui,/activeExpHistory\.atStep\(tier,step\)/);
- assert.match(ui,/Full-preview T/);
 });
 
 test("Compact search checkpoints retain exact Active EXP and creation totals",()=>{

@@ -1,3 +1,4 @@
+import {sessionFuel} from "./knowledge-fuel-safety.mjs?v=1.55.0";
 // Join a newly simulated Knowledge chunk to its previous validated replay.
 // Existing steps/board are retained, rather than restarting from the account.
 const total=(values)=>values.reduce((a,b)=>a+b,0);
@@ -21,8 +22,15 @@ export function combineKnowledgeContinuation(previous,chunk,requestedWaves=6){
   (chunk.merges+chunk.moves)*safeNumber(previous.options?.secondsPerMerge||1.5)+
   chunk.windEvents*.25;
  const fuelRate=safeNumber(previous.estimatedFuelGeneration);
- const deltaFuelSeconds=fuelRate>0?chunk.fuel*3600/fuelRate:deltaActions;
- const duration=safeNumber(previous.cycleSeconds)+Math.max(deltaActions,deltaFuelSeconds);
+ const prior=previous.refillFuelSafety?.session;
+ const next=prior?.possible?sessionFuel(chunk.frames.slice(1),{
+  capacity:previous.estimatedFuelCapacity,startingFuel:prior.remaining,generationPerHour:fuelRate,
+  secondsPerCook:previous.options.secondsPerCook,secondsPerMerge:previous.options.secondsPerMerge}):null;
+ if(next&&!next.possible)throw Error("A continuation cook exceeds available Fuel capacity.");
+ const deltaFuelSeconds=next?next.wait:fuelRate>0?chunk.fuel*3600/fuelRate:deltaActions;
+ const cumulative=next?{...next,wait:prior.wait+next.wait,stalls:prior.stalls+next.stalls,
+  actions:prior.actions+next.actions,first:prior.first??(next.first==null?null:prior.actions+next.first)}:null;
+ const duration=safeNumber(previous.cycleSeconds)+(next?deltaActions+deltaFuelSeconds:Math.max(deltaActions,deltaFuelSeconds));
  const totalExp=total(expByTier);
  const eligibleRange=previous.mode==="balanced"?
   previous.perTier.filter(row=>row.tier>=(previous.balancedStartTier??1)&&
@@ -81,6 +89,7 @@ export function combineKnowledgeContinuation(previous,chunk,requestedWaves=6){
   fuelPerCycle:previous.fuelPerCycle+chunk.fuel,
   activeSeconds:previous.activeSeconds+deltaActions,
   fuelWaitSeconds:previous.fuelWaitSeconds+deltaFuelSeconds,
+  refillFuelSafety:cumulative?{...previous.refillFuelSafety,session:cumulative}:previous.refillFuelSafety,
   cycleSeconds:duration,
   totalExpPerCycle:totalExp,previewExpPerHour,
   totalExpPerHour:null,

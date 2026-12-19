@@ -5,10 +5,10 @@ import {getKnowledgeRows,numberText,projectKnowledgeLevelProgress} from "./lab-m
 import {sushiTierIconPath} from "./sushi-reference.mjs?v=1.16.6";
 import {parseGameQuantity} from "./progression-calibration.mjs?v=1.17.1";
 import {normalizeKnowledgeCycleOptions}
- from "./knowledge-cycle-optimizer.mjs?v=1.0.6";
+ from "./knowledge-cycle-optimizer.mjs?v=1.55.2";
 import {goalEstimate} from "./knowledge-phase-guide.mjs?v=1";
 const $=id=>document.getElementById(id);
-const createKnowledgeWorker=()=>new Worker(new URL("./knowledge-cycle-worker.mjs?v=1.53.1",
+const createKnowledgeWorker=()=>new Worker(new URL("./knowledge-cycle-worker.mjs?v=1.55.2",
  import.meta.url),{type:"module"});
 const elem=(tag,cls="",value)=>{
  const node=document.createElement(tag);
@@ -166,8 +166,15 @@ export function initializeKnowledgeLevelingUI(getSave){
    elem("p","hint","Base "+compact(p.creationXp.base)+" × 3rd Degree Searing "+compact(p.creationXp.thirdMultiplier)+
     " × Knowledge "+compact(p.creationXp.knowledgeMultiplier)+" × pink fireplace "+compact(p.creationXp.pinkMultiplier)+
     ". Passive EXP is separate from the active creation goal."));
+  const session=p.refillFuelSafety?.session;
+  if(session?.possible){
+   fuel.append(elem("p","hint","Full walkthrough · "+session.stalls+" fuel stops · "+
+    compact(session.remaining)+" Fuel left. Uses the imported starting balance and estimated average regeneration."));
+   if(session.wait>0)addNote(summary,"Estimated Fuel wait across all refills · "+
+    formatHours(session.wait/3600)+" · first shortage at action "+session.first,"lab-kp-warning");
+  }
   summary.append(fuel);
-  if(!p.fuelSafePreparation)addNote(summary,"Allow extra Fuel regeneration for the first fill · "+
+  if(!p.fuelSafePreparation)addNote(summary,"First fill with a half-tank budget (separate estimate) · "+
    formatHours(p.refillFuelSafety.estimatedWaitSeconds/3600),"lab-kp-warning");
  }
  function renderGuide(p){

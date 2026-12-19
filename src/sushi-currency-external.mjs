@@ -10,9 +10,9 @@ const nonnegative=value=>{
  const n=Number(value);return Number.isFinite(n)?Math.max(0,n):0;
 };
 const observationPct=[25,15,50,20,20,35,25,30,35,60];
-const petBase={55:15,147:50};
-const petUpgraded={55:25,147:75};
-const petIndices=[0,27,55,147];
+const petBase={27:1,55:15,147:50,178:1};
+const petUpgraded={27:1.5,55:25,147:75,178:2};
+
 const read=(input,key)=>asJson(input?.data?.[key]??input?.[key]);
 const isArray=Array.isArray;
 const finiteNum=value=>Number.isFinite(Number(value))?Number(value):null;
@@ -38,7 +38,7 @@ function getPetBonuses(input,options){
  const active=id=>levels.has(id)||tokens.has(id);
  const petBonus=id=>active(id)?
   (levels.has(id)&&levels.get(id)>=1?petUpgraded[id]:petBase[id])??0:0;
- return {hasDoot:active(0),hasArcadePet:active(27),
+ return {hasDoot:active(0),hasArcadePet:active(27),reindeer:petBonus(27),guppy:petBonus(178),
   researchPet:petBonus(55),buttonPet:petBonus(147)};
 }
 
@@ -72,14 +72,16 @@ export function parseSushiCurrencyExternal(input){
  const grid189=bonusGrid(189,25);
  const grid125=bonusGrid(125,5);
 
- // ArcadeBonus(67), growth('decay', lv, 25, 100) with lv101 Super x2
- // and lv102 Omega x6; pet27 doubles the final shop bonus.
+ // Steam 27513843 ArcadeBonus compares Companion(27) to exactly 1.
+ // The upgraded pet record is 1.5. Surface this discrepancy for verification.
  const arcadeLv=nonnegative(arcade?.[67]);
- const arcadeFactor=arcadeLv===102?6:arcadeLv===101?2:1;
- const arcadeSushi=arcadeLv>0?
-  (25*arcadeLv/(arcadeLv+100))*arcadeFactor*
-  (pets.hasArcadePet?2:1):0;
-
+ const arcadeFactor=arcadeLv===102?Math.min(10,6+pets.guppy):arcadeLv===101?2:1;
+ const reindeerFactor=pets.reindeer===1?2:1;
+ const arcadeSushi=25*arcadeLv/(arcadeLv+100)*arcadeFactor*reindeerFactor;
+ const pancakeLevel=nonnegative(research?.[20]?.[17]);
+ const oreMunchSushi=5*pancakeLevel;
+ // Number2Letter[66] is TournyStuff[1][5] after the initial 53 symbols.
+ const eventShop66=typeof opt?.[311]==="string"?opt[311].includes("\u7b54"):null;
  // Phosphorus Atom (14), 1% per level.
  const atomSushi=nonnegative(atoms?.[14]);
 
@@ -96,9 +98,9 @@ export function parseSushiCurrencyExternal(input){
   Math.min(5,Math.max(0,presses%45-10));
  const buttonSushi=sushiPresses*2*
   (1+pets.buttonPet/100)*(1+grid125/100);
- return {arcadeSushi,atomSushi,mineheadSushi,buttonSushi,researchAllmulti,
+ return {hasPancakeLevel:research?.[20]?.[17]!=null,arcadeSushi,oreMunchSushi,eventShop66,atomSushi,mineheadSushi,buttonSushi,researchAllmulti,
   researchGrid189:grid189, researchGrid125:grid125,
-  details:{sushiPresses,arcadeLv,opponentCount,cloudCount,petBonuses:pets},
+  details:{arcadeFactor,reindeerFactor,pancakeLevel,sushiPresses,arcadeLv,opponentCount,cloudCount,petBonuses:pets},
   complete:isArray(opt)&&isArray(research)&&isArray(atoms)&&isArray(arcade)&&
    weeklyBoss&&typeof weeklyBoss==="object"&&
    asJson(input?.companion??input?.data?.companion)?.l!=null};

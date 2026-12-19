@@ -2,7 +2,7 @@
 // Each focus shows exactly the upgrades eligible for that effect category.
 // Owned Doubler counts affect assignment actions, never the number of options.
 import {getUpgradeRows,getSushiDoublerCounts,numberText} from "./lab-model.mjs?v=1.19.13";
-import {getDoublerAccountImpact} from "./doubler-stat-impact.mjs?v=1.54.0";
+import {getDoublerAccountImpact} from "./doubler-stat-impact.mjs?v=1.55.0";
 
 export const DOUBLER_FOCUS_OPTIONS=[
  {value:"knowledge",label:"Knowledge EXP"},

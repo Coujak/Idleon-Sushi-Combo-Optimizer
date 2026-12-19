@@ -1,3 +1,4 @@
+import {renderAccount,renderLoadout} from "./account-review-ui.mjs";
 // Sushi Station Lab: lightweight, accessible navigation and account-aware
 // information panels. All imported JSON stays in memory on the user's device.
 import {sushiUpgradeIconPath,sushiTierIconPath,KNOWLEDGE_CATEGORIES} from "./sushi-reference.mjs?v=1.16.6";
@@ -6,16 +7,16 @@ import {KNOWLEDGE_SORT_OPTIONS,KNOWLEDGE_STATUS_OPTIONS,filterKnowledgeRows,know
  KNOWLEDGE_PREFERENCES_KEY,normalizeKnowledgePreferences,nextKnowledgeHeaderSort,knowledgeCheckpoint}
  from "./knowledge-view.mjs?v=1.0.2";
 import {describeKnowledgeBonus,formatKnowledgeBonusValue} from "./knowledge-bonus-format.mjs?v=1.0.2";
-import {initializePerfectoUI} from "./perfecto-ui.mjs?v=1.54.0";
-import {initializeKnowledgeLevelingUI} from "./knowledge-leveling-ui.mjs?v=1.53.1";
-import {CATALOG_SORT_OPTIONS,CATALOG_STATUS_OPTIONS,upgradeSummary,readableUpgradeDescription,upgradeDescriptionSegments,catalogHasVariableValues,filterSortCatalog,upgradeCatalogDollarValue} from "./upgrade-catalog.mjs?v=1.16.9";
+import {initializePerfectoUI} from "./perfecto-ui.mjs?v=1.55.2";
+import {initializeKnowledgeLevelingUI} from "./knowledge-leveling-ui.mjs?v=1.55.2";
+import {CATALOG_SORT_OPTIONS,CATALOG_STATUS_OPTIONS,upgradeSummary,readableUpgradeDescription,upgradeDescriptionSegments,catalogHasVariableValues,filterSortCatalog,upgradeCatalogDollarValue} from "./upgrade-catalog.mjs?v=1.55.0";
 import {ADVISOR_GOALS,numberText,getSushiSnapshot,getUpgradeRows,
  getKnowledgeRows,advisorUpgrades,getSushiDoublerCounts,sushiUpgradeExtraText,upgradeAffordability} from "./lab-model.mjs?v=1.19.15";
 import {getSushiDashboardMetrics} from "./dashboard-metrics.mjs?v=1.0.2";
-import {getProgressionAdvice,PROGRESSION_SORT_OPTIONS,PROGRESSION_FILTER_OPTIONS} from "./progression-advisor.mjs?v=1.17.3";
-import {DOUBLER_FOCUS_OPTIONS,DOUBLER_SORT_OPTIONS,getDoublerPlacementPlan,getDoublerValueComparison} from "./doubler-advisor.mjs?v=1.54.0";
-import {getDoublerAccountImpact} from "./doubler-stat-impact.mjs?v=1.54.0";
-import {buildProgressionPurchasePlan,groupProgressionPurchases} from "./progression-roadmap.mjs?v=1.17.4";
+import {getProgressionAdvice,PROGRESSION_SORT_OPTIONS,PROGRESSION_FILTER_OPTIONS} from "./progression-advisor.mjs?v=1.55.0";
+import {DOUBLER_FOCUS_OPTIONS,DOUBLER_SORT_OPTIONS,getDoublerPlacementPlan,getDoublerValueComparison} from "./doubler-advisor.mjs?v=1.55.0";
+import {getDoublerAccountImpact} from "./doubler-stat-impact.mjs?v=1.55.0";
+import {buildProgressionPurchasePlan,groupProgressionPurchases} from "./progression-roadmap.mjs?v=1.55.0";
 import {parseGameQuantity} from "./progression-calibration.mjs?v=1.17.1";
 import {overviewTierProgress,importAgeText} from "./overview-helpers.mjs?v=1.19.9";
 import {fireplaceOverviewAdvice,formatSparkBonusPoints} from "./fireplace-advice.mjs?v=1.2.0";
@@ -782,7 +783,7 @@ export function initializeSushiLab(getSave){
    "Some upgrade prices are estimates."));
 
   if(!advice.best){
-   feature.append(el("p","hint","No remaining upgrades are available for this goal."));
+   feature.append(el("p","hint",advice.count?"No further modeled gain for this goal.":"No remaining upgrades are available for this goal."));
   }else{
    feature.append(advisorDetail(advice.best,true));
   }
@@ -1197,6 +1198,8 @@ export function initializeSushiLab(getSave){
  }
  function refresh(){
   syncNavigationAccess();
+  renderAccount(save(),name=>{setTab("upgrades");setUpgradeTab(name);});
+  renderLoadout(save());
   renderOverview();renderCatalog();renderAdvisor();renderDoubler();renderKnowledge();
   perfectoUI.refresh();
   knowledgeLevelingUI.refresh();

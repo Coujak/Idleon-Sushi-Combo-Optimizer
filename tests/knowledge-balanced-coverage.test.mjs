@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {simulateContinuousKnowledgeRotation} from "../src/knowledge-continuous-rotation.mjs";
-import {simulateMerge,simulateRelocation} from "../src/optimizer-core.mjs";
+import {simulateMerge,simulateRelocation} from "../src/preparation-physics.mjs";
 const setup=()=>{
  const board=Array(120).fill(0),slots=Array(120).fill(-1);
  for(let i=0;i<100;i++)slots[i]=0;
