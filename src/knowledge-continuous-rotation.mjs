@@ -46,6 +46,7 @@ export function simulateContinuousKnowledgeRotation({
  // An extra T64 can legally merge INTO it, never consume this one as source.
  const permanentT64Index=protectedIndices.find(i=>initial[i]===64)??
   initial.lastIndexOf(64);
+ if(permanentT64Index>=0)protectedSet.add(permanentT64Index);
  const gains=blank(),frames=[];
  let cooks=0,merges=0,windEvents=0,moves=0,fuel=0,roundsDone=0,
   focusCompressed=0,haltReason="",completed=false;
@@ -210,6 +211,9 @@ export function simulateContinuousKnowledgeRotation({
        createsTarget*10000+reach*32+wind*5+close*.3:
        wind*23+creates64*18+events.length*5+close*.1+
         (bankEndTier?createsTarget*75:0);
+      // A descending staircase should advance the highest survivors as well
+      // as create long chains. Value the resulting tiers just as Combo does.
+      if(mode==="balanced"&&packingMode==="descending")score+=action.score;
       if(mode==="focused"&&compressFocus&&tier===targetTier)
        score+=200+focusCount();
       if(mode==="balanced"&&!bankEndTier&&tier===balancedEndTier)score+=500;

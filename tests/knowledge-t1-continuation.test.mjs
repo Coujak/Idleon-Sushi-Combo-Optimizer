@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {simulateContinuousKnowledgeRotation}
  from "../src/knowledge-continuous-rotation.mjs";
 import {simulateMerge,simulateRelocation}
- from "../src/optimizer-core.mjs";
+ from "../src/preparation-physics.mjs";
 
 const setup=(rounds=2,guaranteedBonus=0)=>{
  const slots=Array(120).fill(-1);

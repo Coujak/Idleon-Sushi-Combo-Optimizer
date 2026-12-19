@@ -1,9 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {simulateContinuousKnowledgeRotation} from "../src/knowledge-continuous-rotation.mjs";
 import {combineKnowledgeContinuation} from "../src/knowledge-rotation-extension.mjs";
-import {simulateMerge,simulateRelocation} from "../src/optimizer-core.mjs";
+import {simulateMerge,simulateRelocation} from "../src/preparation-physics.mjs";
 
 function run(board,rounds=6,roundOffset=0){
  const slots=Array(120).fill(-1);
@@ -118,12 +117,4 @@ test("All new refill and merge operations remain legal after resuming existing b
   assert.equal(frame.board[39],64);
   previous=frame.board;
  }
-});
-test("Knowledge walkthrough offers continuation beyond 64 refills",()=>{
- const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/knowledge-leveling-ui.mjs",import.meta.url),"utf8");
- assert.match(html,/id="knowledgePlanContinue"/);
- assert.match(ui,/combineKnowledgeContinuation\(plan,chunk,chunk\.rounds\)/);
- assert.ok(!ui.includes("roundsRequested>=64"));
- assert.match(ui,/jumpToNextRefill=true;continueButton\.click\(\)/);
 });

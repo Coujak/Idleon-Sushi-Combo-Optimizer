@@ -6,7 +6,7 @@ import {PLANNER_SUBTABS,PLANNER_TAB_KEY,readSubtab,rememberSubtab} from "./navig
 import {numberText} from "./lab-model.mjs?v=1.19.13";
 import {availablePerfectoTargets,getPerfectoPlanner,perfectoKnowledgeMilestones} from "./perfecto-planner.mjs?v=1.55.0";
 import {perfectoRecipeStages,perfectoFinalMergeIndex,perfectoRecipeIntegrity} from "./perfecto-recipe-guide.mjs?v=1.23.0";
-import {createPerfectoInPlaceReplay} from "./perfecto-in-place-replay.mjs?v=1.53.1";
+import {createPerfectoInPlaceReplay} from "./perfecto-in-place-replay.mjs?v=1.55.2";
 import {perfectoWindAnimationFrames} from "./perfecto-wind-animation.mjs?v=1.31.0";
 
 const $=id=>document.getElementById(id);

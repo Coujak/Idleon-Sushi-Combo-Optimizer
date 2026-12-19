@@ -14,6 +14,7 @@ import {estimateSushiFuelEconomy} from "../src/perfecto-fuel.mjs";
 function exampleSave(){
  const sushi=Array.from({length:8},()=>[]);
  sushi[2]=Array(46).fill(0);
+ sushi[2][18]=1; // Pepper unlocked in this fixture
  sushi[4]=[0,0,0,0,0,8,4,1];
  sushi[5]=Array(64).fill(-1);
  sushi[5][0]=1; // T1 already Perfecto
@@ -99,7 +100,8 @@ test("Perfecto odds and shaker data come from the imported account, not controls
  assert.ok(p.planChance>=p.currentChance);
  assert.ok(p.independenceAssumption);
  assert.ok(p.simulatedWind);
- assert.ok(p.freeUse.researchNotIncluded);
+ assert.equal(p.freeUse.researchNotIncluded,false);
+ assert.ok(p.freeUse.knownFrom.includes("Shakin’ It"));
  assert.ok(p.milestones.every(m=>m.attempts>=1));
  const completed=getPerfectoPlanner(save,{tier:1});
  assert.equal(completed.recommendation.state,"completed");
@@ -540,7 +542,7 @@ test("Perfecto UI renders both boards, scenario comparison and Wind-specific gui
   assert.ok(html.includes('id="'+id+'"'),id);
   assert.ok(ui.includes('"'+id+'"'),"unwired UI ID: "+id);
  }
- assert.match(ui,/getPerfectoPlanner\(saved,\{tier:tierChoice,cookTier\}\)/);
+ assert.ok(ui.includes("getPerfectoPlanner(saved,{tier:tierChoice,cookTier,strategy:mode.value"));
  assert.match(ui,/proof\.windStages\?\.length/);
  assert.match(ui,/renderBoard\(result,maxP,"perfectoMaxBoard"\)/);
 });
@@ -586,7 +588,7 @@ test("Perfecto board comparison is side-by-side with responsive fallback",()=>{
  assert.match(css,/@media\(max-width:1120px\)/);
  assert.ok(ui.includes('proof.supportingMode==="direct-source"'),
   "UI guide must explain directly cooked T46 leftovers");
- assert.ok(ui.includes("Target recipe Fuel:"),
+ assert.ok(ui.includes("display(econ?.targetFuel)")&&ui.includes("Optional filler: ")&&ui.includes("display(optionalFuel)"),
   "UI must separate required recipe Fuel from optional fillers");
 });
 

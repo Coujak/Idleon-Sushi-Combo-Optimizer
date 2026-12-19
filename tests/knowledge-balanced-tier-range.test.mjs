@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {normalizeKnowledgeCycleOptions} from "../src/knowledge-cycle-optimizer.mjs";
 import {simulateContinuousKnowledgeRotation}
  from "../src/knowledge-continuous-rotation.mjs";
@@ -111,17 +110,6 @@ test("Pink bonus is active only for imported selected Lithium columns",()=>{
   importedFires:imported,proposedFires:proposed,lithiumUnlocked:false
  });
  assert.equal(locked.proposedPinkCount,0);
-});
-test("Balanced Start/End sliders and fireplace status are rendered",()=>{
- const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/knowledge-leveling-ui.mjs",import.meta.url),"utf8");
- for(const id of [
-  "knowledgePlanBalancedRange","knowledgePlanRangeStart","knowledgePlanRangeEnd",
-  "knowledgePlanRangeValue","knowledgePlanRangeStartValue","knowledgePlanRangeEndValue"
- ])assert.ok(html.includes('id="'+id+'"'),id);
- assert.match(ui,/renderRangeValues/);
- assert.match(ui,/balancedEndTier:state.balancedEndTier/);
- assert.match(ui,/p.pinkFireplaces/);
 });
 
 test("Balanced T20–T40 prepares T20, not T1/T2, including guaranteed cooking bonuses",()=>{

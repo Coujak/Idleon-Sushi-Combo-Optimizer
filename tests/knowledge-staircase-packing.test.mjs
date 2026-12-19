@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {packSushiStaircase} from "../src/knowledge-staircase-packing.mjs";
-import {simulateRelocation,simulateMerge} from "../src/optimizer-core.mjs";
+import {simulateRelocation,simulateMerge} from "../src/preparation-physics.mjs";
 import {simulateContinuousKnowledgeRotation} from "../src/knowledge-continuous-rotation.mjs";
 
 test("Staircase packing sorts survivors using vacant-slot moves only",()=>{

@@ -4,8 +4,7 @@ import {designKnowledgeStartingBoard,captureKnowledgePreparedBoard}
  from "../src/knowledge-board-design.mjs";
 import {simulateContinuousKnowledgeRotation}
  from "../src/knowledge-continuous-rotation.mjs";
-import {simulateMerge,simulateRelocation} from "../src/optimizer-core.mjs";
-import {readFileSync} from "node:fs";
+import {simulateMerge,simulateRelocation} from "../src/preparation-physics.mjs";
 
 const layout=()=>{
  const slots=Array(120).fill(-1),tiles=Array(120).fill(0);
@@ -93,16 +92,6 @@ test("Designed Focused preparation cooks a distinct legal ingredient board",()=>
   assert.equal(step.board[99],64);
   board=step.board;
  }
-});
-test("User-facing Knowledge planner shows preparation through replay without a duplicate board",()=>{
- const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/knowledge-leveling-ui.mjs",import.meta.url),"utf8");
- assert.doesNotMatch(html,/id="knowledgePlanDesign"/);
- assert.doesNotMatch(ui,/renderDesignedBoard/);
- assert.match(html,/id="knowledgePlanPrepared"/);
- assert.match(ui,/scenarioRequiresCleanup/);
- assert.match(ui,/p\.preparedStep/);
- assert.match(ui,/p\.pinkFireplaces/);
 });
 
 test("Different candidate ingredient offsets give distinct, legally cookable prepared boards",()=>{

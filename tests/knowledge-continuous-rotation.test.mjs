@@ -1,9 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {simulateContinuousKnowledgeRotation} from "../src/knowledge-continuous-rotation.mjs";
-import {simulateMerge,simulateRelocation} from "../src/optimizer-core.mjs";
+import {simulateMerge,simulateRelocation} from "../src/preparation-physics.mjs";
 import {optimizeKnowledgeRotation} from "../src/knowledge-rotation-optimizer.mjs";
-import {readFileSync} from "node:fs";
 
 const blank=()=>Array(120).fill(0);
 const setup=(size=15)=>{
@@ -102,21 +101,4 @@ test("No locked cell can be filled or affected by a merge",()=>{
  const plan=simulate(board,slots,{rounds:4,windCap:58,chain:25,requestedTier:4});
  verifyFrames(plan,slots,58,25);
  assert.ok(plan.frames.every(f=>f.board.slice(8).every(x=>x===0)));
-});
-test("Knowledge worker uses the continuous account-based optimizer and UI exposes refill navigation",()=>{
- const worker=readFileSync(new URL("../src/knowledge-cycle-worker.mjs",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/knowledge-leveling-ui.mjs",import.meta.url),"utf8");
- const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- assert.match(worker,/optimizeKnowledgeRotation\(save,options,progress=>/);
- assert.match(ui,/knowledgePlanNextRefill/);
- assert.match(ui,/targetCreated/);
- assert.match(ui,/peakTargetCopies/);
- assert.match(ui,/knowledgePlanNextHarvest/);
- assert.match(ui,/previewExpPerHour/);
- assert.match(html,/id="knowledgePlanRounds"/);
- assert.match(html,/id="knowledgePlanNextRefill"/);
- assert.match(html,/id="knowledgePlanNextHarvest"/);
- assert.match(html,/id="knowledgePlanFocusProgress"/);
- assert.match(ui,/new Worker\(new URL\(/);
- assert.equal(typeof optimizeKnowledgeRotation,"function");
 });

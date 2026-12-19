@@ -1,6 +1,6 @@
 // Search legal cook/merge/park rotations from freshly DESIGNED preparation
 // scenarios. The imported board provides account constraints, not ingredients.
-import {simulateContinuousKnowledgeRotation} from "./knowledge-continuous-rotation.mjs?v=1.53.1";
+import {simulateContinuousKnowledgeRotation} from "./knowledge-continuous-rotation.mjs?v=1.55.2";
 import {estimateKnowledgeRefillFuel,sessionFuel} from "./knowledge-fuel-safety.mjs?v=1.55.0";
 import {
  designKnowledgeStartingBoard,importKnowledgeStartingBoard,captureKnowledgePreparedBoard
@@ -11,7 +11,7 @@ import {
 import {estimateSushiFuelEconomy,sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.55.0";
 import {getKnowledgeRows,getUpgradeRows} from "./lab-model.mjs?v=1.19.15";
 import {getSushiDashboardMetrics} from "./dashboard-metrics.mjs?v=1.0.2";
-import {normalizeKnowledgeCycleOptions} from "./knowledge-cycle-optimizer.mjs?v=1.0.6";
+import {normalizeKnowledgeCycleOptions} from "./knowledge-cycle-optimizer.mjs?v=1.55.2";
 import {inspectKnowledgePinkFireplaces} from "./knowledge-pink-fireplaces.mjs?v=1.0.0";
 import {calculateKnowledgeCreationExp} from "./knowledge-creation-exp.mjs?v=1.0.2";
 

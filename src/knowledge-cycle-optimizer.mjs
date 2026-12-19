@@ -53,7 +53,6 @@ function expContext(save,options,rows,metrics,layoutFires){
   raw:xp.base,multiplier:xp.globalMultiplier,knowledge:xp.knowledgeBonus,
   third:xp.thirdDegree,expAt:(_tier,index)=>xp.expAt(fires,index),
   pinkCalibrated:lithiumUnlocked,
-  expAt,
   knownCooks:metrics?.cookBonusComplete===true,
   guaranteedCookBonus:metrics?.cookBonusComplete?
    clamp(Math.floor(number(metrics.guaranteedCookTiers)),0,63):0,
