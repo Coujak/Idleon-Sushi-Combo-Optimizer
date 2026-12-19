@@ -5,7 +5,7 @@
 import {simulateMerge,validateComboReplay} from "./optimizer-core.mjs";
 import {finishSushiBoard} from "./knowledge-cycle-cleanup.mjs?v=1.0.0";
 import {estimateSushiFuelEconomy,sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.16.8";
-import {getSushiDashboardMetrics} from "./dashboard-metrics.mjs?v=1.0.2";
+import {getSushiDashboardMetrics} from "./dashboard-metrics.mjs?v=1.55.4";
 import {getKnowledgeRows,getUpgradeRows} from "./lab-model.mjs?v=1.19.15";
 
 const CELLS=120,COLS=15,MAX_TIER=64;

@@ -1,18 +1,19 @@
 import {getUpgradeRows,getKnowledgeRows,getSushiDoublerCounts} from "./lab-model.mjs?v=1.19.15";
+import {getSushiDashboardMetrics} from "./dashboard-metrics.mjs?v=1.55.4";
 import {pepperProfile,cookProfile} from "./perfecto-strategy.mjs?v=1.54.0";
 import {progressionGoalMetric} from "./progression-goal-impact.mjs?v=1.55.0";
 import {getDoublerAccountImpact} from "./doubler-stat-impact.mjs?v=1.55.0";
 
 export const goals={knowledge:"Knowledge EXP",bucks:"Bucks/hr",capacity:"Fuel capacity",fuel:"Fuel/hr",discount:"Buying power",perfecto:"Free Shaker uses"};
-export function reviewAccount(save){
+export function reviewAccount(save,production=getSushiDashboardMetrics(save)){
  const entries=getKnowledgeRows(save),upgrades=getUpgradeRows(save);
  const free=pepperProfile(save,entries,upgrades);
- const income=progressionGoalMetric(save,"bucks");
+ const income=production.income;
  const bonus=cookProfile(entries,upgrades);
  return {free,bonus,income,
   snapshot:{at:Date.now(),levels:entries.reduce((n,r)=>n+(r.discovered?r.level||0:0),0),
    perfectos:entries.filter(r=>r.perfecto&&r.discovered).length,
-   bucks:income.factors?income.value:null,fuel:progressionGoalMetric(save,"fuel").value,
+   bucks:production.bucksRate,fuel:production.fuelRate,
    combo:save.sushi[4]?.[8]??null}};
 }
 function scenario(save,ids){

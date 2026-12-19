@@ -1,4 +1,4 @@
-import {goals,plannedLoadout,reviewAccount} from "./account-review.mjs";
+import {goals,plannedLoadout,reviewAccount} from "./account-review.mjs?v=1.55.4";
 import {numberText} from "./lab-model.mjs?v=1.19.15";
 
 const item=(tag,text,cls)=>{
@@ -63,12 +63,12 @@ function history(box,snapshot){
  box.append(item("p","Stores only the last 30 sets of summary numbers in this browser. Use one account per history.","hint"),controls,view);
  show();
 }
-export function renderAccount(save,open){
+export function renderAccount(save,open,production){
  const host=document.getElementById("accountReview");
  if(!host)return;
  host.replaceChildren();host.hidden=!save;
  if(!save)return;
- const {free,bonus,income,snapshot}=reviewAccount(save);
+ const {free,bonus,income,snapshot}=reviewAccount(save,production);
  const x=save.sushiCurrencyExternal,d=x?.details;
  const top=item("div",null,"account-actions");
  top.append(item("strong","Account check"),button("Review Doublers",()=>open("doubler")),button("Plan upgrades",()=>open("advisor")));

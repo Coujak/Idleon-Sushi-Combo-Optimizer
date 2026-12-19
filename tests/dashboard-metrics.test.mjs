@@ -63,3 +63,33 @@ test("Dashboard and Knowledge progress render guards are visible in UI",()=>{
  assert.match(ui,/k\.xpProgress>=0&&k\.xpProgress<=1/);
  assert.match(ui,/Cooking: at least \+2 tiers/);
 });
+
+test("Overview, multiplier breakdown and snapshots share Ore Munch and Arcade gains",async()=>{
+ const {reviewAccount}=await import("../src/account-review.mjs");
+ const s=save();
+ s.tiles[0]=12;
+ s.sushiCurrencyExternal={arcadeSushi:176.73267326732673};
+ const base=getSushiDashboardMetrics(s);
+ s.sushiCurrencyExternal.oreMunchSushi=225;
+ s.sushiCurrencyExternal.eventShop66=true;
+ const production=getSushiDashboardMetrics(s);
+ const review=reviewAccount(s,production);
+ assert.ok(base.bucksRate>0);
+ assert.ok(Math.abs(production.bucksRate/base.bucksRate-3.25)<1e-10);
+ assert.equal(production.fuelCapacity,base.fuelCapacity*10);
+ assert.equal(review.income,production.income);
+ assert.equal(review.snapshot.bucks,production.bucksRate);
+ assert.equal(review.snapshot.fuel,production.fuelRate);
+});
+test("Dashboard and advisors load the same browser URLs for shared formulas",()=>{
+ for(const [dep,files] of [
+  ["progression-goal-impact",["dashboard-metrics","progression-impact","account-review","doubler-stat-impact"]],
+  ["perfecto-fuel",["dashboard-metrics","progression-goal-impact","perfecto-planner"]],
+  ["dashboard-metrics",["lab-ui","knowledge-cycle-optimizer","knowledge-rotation-optimizer","account-review"]]
+ ]){
+  const imports=files.map(file=>readFileSync(new URL("../src/"+file+".mjs",import.meta.url),"utf8")
+   .split('"').find(url=>url.startsWith("./"+dep+".mjs?v=")));
+  assert.ok(imports.every(Boolean),dep);
+  assert.equal(new Set(imports).size,1,imports.join(", "));
+ }
+});

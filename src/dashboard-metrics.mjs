@@ -1,8 +1,8 @@
 // Read-only dashboard metrics. Never present an incomplete formula as an
 // exact in-game rate or a per-fireplace effect as a global proc chance.
 import {getKnowledgeRows,getUpgradeRows} from "./lab-model.mjs?v=1.19.13";
-import {progressionGoalMetric} from "./progression-goal-impact.mjs?v=1.17.1";
-import {estimateSushiFuelEconomy} from "./perfecto-fuel.mjs?v=1.16.8";
+import {progressionGoalMetric} from "./progression-goal-impact.mjs?v=1.55.0";
+import {estimateSushiFuelEconomy} from "./perfecto-fuel.mjs?v=1.55.0";
 
 const finite=n=>typeof n==="number"&&Number.isFinite(n)&&n>=0;
 /** The rollover model is informed by observed in-game behavior, not yet verified game code. */
@@ -45,10 +45,10 @@ export function getSushiDashboardMetrics(save){
  const copperUnlocked=copperKnown&&Number(copperLevel)>0;
  const fires=Array.isArray(save.fires)?save.fires:null;
  const blueColumns=fires?.filter(type=>Number(type)===2).length??0;
- const bucksRate=bucks.label==="Modeled Sushi Bucks generation / hour"&&finite(bucks.value)?
+ const bucksRate=bucks.factors&&finite(bucks.value)?
   bucks.value:null;
  return {
-  bucksRate,
+  bucksRate,income:bucks,
   fuelRate:finite(economy?.generationPerHour)?economy.generationPerHour:null,
   fuelCapacity:finite(economy?.capacity)?economy.capacity:null,
   cookTierBonus,guaranteedCookTiers,fractionalCookChance,

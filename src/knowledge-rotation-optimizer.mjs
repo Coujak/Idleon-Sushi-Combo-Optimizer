@@ -10,8 +10,8 @@ import {
 } from "./knowledge-passive-layout.mjs?v=1.0.2";
 import {estimateSushiFuelEconomy,sushiDirectCookFuel} from "./perfecto-fuel.mjs?v=1.55.0";
 import {getKnowledgeRows,getUpgradeRows} from "./lab-model.mjs?v=1.19.15";
-import {getSushiDashboardMetrics} from "./dashboard-metrics.mjs?v=1.0.2";
-import {normalizeKnowledgeCycleOptions} from "./knowledge-cycle-optimizer.mjs?v=1.55.2";
+import {getSushiDashboardMetrics} from "./dashboard-metrics.mjs?v=1.55.4";
+import {normalizeKnowledgeCycleOptions} from "./knowledge-cycle-optimizer.mjs?v=1.55.4";
 import {inspectKnowledgePinkFireplaces} from "./knowledge-pink-fireplaces.mjs?v=1.0.0";
 import {calculateKnowledgeCreationExp} from "./knowledge-creation-exp.mjs?v=1.0.2";
 
