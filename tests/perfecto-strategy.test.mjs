@@ -49,3 +49,13 @@ test('Wind checks the board after source removal and accepts strict drops in eit
  const result=searchCombos(b,58,25,16,30);
  assert.equal(validateComboReplay(b,result.moves,58,25,b.map(()=>0)).score,result.score);
 });
+test("Removing the Doubler preserves capped odds independently of Research when Knowledge suffices",()=>{
+ const save={research:[{188:2},{188:-1}],sushi:{2:{18:1}}};
+ const k=[{category:5,discovered:true,bonus:49.5}];
+ const doubled=pepperProfile(save,k,[{id:21,rawBonus:40,doubled:true}],1);
+ const plain=pepperProfile(save,k,[{id:21,rawBonus:20}],1);
+ near(doubled.withoutDoubler,plain.raw);
+ near(plain.raw-plain.research,69.5);
+ near(plain.free,.6);
+ near(pepperSupply(.003,plain.free,12,3).stack,pepperSupply(.003,doubled.free,12,3).stack);
+});

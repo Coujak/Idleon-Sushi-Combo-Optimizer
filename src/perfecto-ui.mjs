@@ -131,7 +131,7 @@ export function initializePerfectoUI(getSave){
   text("ppMarginal",r.marginal==null?"—":display(r.marginal)+" Pepper");
   text("ppAny",f.unlocked?percent(r.anyStack):"Locked");
   text("ppBreakdown","Bottomless "+pc(f.bottom)+(f.doubled?" (doubled)":"")+" + Knowledge "+pc(f.knowledge)+" + Shakin’ It Lv "+f.level+" ("+(shapes[f.shape]||"no shape")+") "+pc(f.research)+" = "+pc(f.raw)+" before the cap. "+(grid.value===""?"Using a minimum 1× global grid multiplier. Enter your actual multiplier for finer estimates.":"Using your entered grid multiplier."));
-  text("ppAdvice",f.doubled&&f.withoutDoubler>=60?"You can move this Doubler. Without it you still have "+pc(f.withoutDoubler)+" before the 60% cap.":f.free>=.6?"At the cap. No stronger shape is needed.":under?"Free-use and stored odds are lower bounds until you confirm the global grid multiplier.":"A stronger shape can help only up to 60%.");
+  text("ppAdvice",f.doubled&&f.withoutDoubler>=60?"You can move this Doubler. Without it you still have "+pc(f.withoutDoubler)+" before the 60% cap."+(f.withoutDoubler-f.research>=60?" Even without Research, "+pc(f.withoutDoubler-f.research)+" is enough.":""):f.free>=.6?"At the cap. No stronger shape is needed.":under?"Free-use and stored odds are lower bounds until you confirm the global grid multiplier.":"A stronger shape can help only up to 60%.");
   shape.onchange=()=>{
    const gain=f.shapeGain[Number(shape.value)];
    text("ppShapeResult",!f.level?"Unlock Shakin’ It to benefit from coverage.":gain<0?"Switching would cost "+Number((-gain).toFixed(3))+" percentage points.":gain>0?"If available, this shape adds "+Number(gain.toFixed(3))+" percentage points after the cap. Compare what you would lose elsewhere. Daily uses stay the same.":"This change adds no free-use chance.");
@@ -153,7 +153,7 @@ export function initializePerfectoUI(getSave){
   const a=r.search,bonus=r.cook;
   const baseline=a.frames?a.hours:Math.max((a.purchased*2+Number(a.certificate?.mergesExact||0)*1.5)/3600,Math.max(0,(a.certificate?.estimatedFuel||0)-r.economy.currentFuel)/Math.max(1,r.economy.generationPerHour));
   text("ppEffort",display(baseline)+" hr");
-  text("ppEffortNote",display(a.purchased)+" baseline cooks · excludes optional filler, movement and random variations");
+  text("ppEffortNote",display(a.purchased)+" baseline cooks · 2 s per cook, 1.5 s per merge, plus any fuel wait. Excludes optional filler and moves.");
   const basis=a.frames?(r.strategy==="quick"?"Quick checks up to 100 actions from your save.":"Balanced chose the imported route."):
    (r.strategy==="balanced"?"Balanced compares the imported route with staged recipes using prep time plus expected daily resets.":"Maximum favors the largest certified copy count.");
   const request=a.sourceTier-bonus.guaranteed;
