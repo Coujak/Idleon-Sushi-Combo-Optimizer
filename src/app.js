@@ -1584,12 +1584,13 @@ function initModePicker(){
  const found=$("foundConfiguration"),oldFound=found.value;
  found.replaceChildren();
  const placeholder=document.createElement("option");
- placeholder.value="";placeholder.textContent="Choose an Experiment…";found.append(placeholder);
+ placeholder.value="";placeholder.textContent="Choose a board…";found.append(placeholder);
  for(const entry of FOUND_CONFIGURATIONS){
   const option=document.createElement("option");
   option.value=entry.id;
-  option.textContent=entry.private?entry.name+" · Locked":
+  option.title=entry.private?entry.name+" · Locked":
    entry.name+" · "+formatCompactNumber(entry.benchmark)+" simulated pts";
+  option.textContent="Exp. "+entry.number+" · "+(entry.private?"Locked":formatCompactNumber(entry.benchmark)+" pts");
   found.append(option);
  }
  found.value=FOUND_CONFIGURATIONS.some(entry=>entry.id===oldFound)?oldFound:"";
@@ -1641,6 +1642,9 @@ $("customPerSplit").addEventListener("input",updateOptimizerModeHint);
 $("customFinalists").addEventListener("input",updateOptimizerModeHint);
 $("customTrials").addEventListener("input",updateOptimizerModeHint);
 const updateFoundButton=()=>{
+ const select=$("foundConfiguration"),info=$("foundBoardDetail");
+ info.hidden=!select.value;
+ info.textContent=select.selectedOptions[0]?.title??"";
  $("runFoundConfiguration").disabled=!$("foundConfiguration").value||Boolean(activeSearch);
 };
 $("foundConfiguration").addEventListener("change",updateFoundButton);
