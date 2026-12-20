@@ -58,7 +58,7 @@
  },true);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=1.55.5"><link rel="stylesheet" href="knowledge-guide.css?v=2">
+<link rel="stylesheet" href="styles.css?v=1.55.7"><link rel="stylesheet" href="knowledge-guide.css?v=2">
 <main class="shell" inert><header class="hero"><div class="hero-copy"><div class="eyebrow hero-eyebrow"><span class="eyebrow-dot"></span> IDLEON · SUSHI STATION TOOLKIT</div><h1>Sushi Station <span>Lab <small id="labVersion" hidden title="Loaded Sushi Station Lab version"></small></span></h1><p>Your Sushi Station companion: explore your account, plan the next upgrade, study knowledge tiers, and optimize your Combo Meter.</p><div class="hero-chips"><span>✦ Account overview</span><span>↗ Combo Meter planner</span><span>◈ Upgrade & Knowledge guides</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-orbit"></div><img src="assets/sushi-station-lab-logo.png?v=1" alt=""></div></header>
 <nav class="lab-navigation" aria-label="Sushi Station sections" role="tablist">
 <button type="button" class="lab-nav-button" role="tab" data-lab-target="overview" aria-controls="lab-overview" aria-selected="true">Overview</button>
@@ -93,13 +93,13 @@
 <section class="lab-dashboard-section" aria-labelledby="labMissingPerfectosTitle"><h3 id="labMissingPerfectosTitle">Missing Perfectos <span id="labMissingPerfectosCount" class="lab-section-count"></span></h3><p class="hint">Discovered sushi that are not Perfecto yet.</p><div id="labMissingPerfectos" class="lab-sushi-grid" aria-live="polite"></div><button id="labMissingPerfectosToggle" class="button secondary lab-list-toggle hidden" type="button" aria-controls="labMissingPerfectos" aria-expanded="false">Show all</button></section>
 <section class="lab-dashboard-section" aria-labelledby="labMissingTiersTitle"><h3 id="labMissingTiersTitle">Missing sushi tiers <span id="labMissingTiersCount" class="lab-section-count"></span></h3><p class="hint">Sushi types you have not discovered yet.</p><div id="labMissingTiers" class="lab-sushi-grid" aria-live="polite"></div><button id="labMissingTiersToggle" class="button secondary lab-list-toggle hidden" type="button" aria-controls="labMissingTiers" aria-expanded="false">Show all</button></section>
 </div>
-<div id="overviewFireplaceAdvice" class="overview-fireplace-advice hidden" role="status" aria-live="polite">
+<div id="overviewFireplaceAdvice" class="overview-fireplace-advice hidden" role="region" aria-labelledby="overviewFireplaceAdviceHeading">
 <div class="overview-fireplace-advice-intro">
 <img id="overviewFireplaceAdviceIcon" class="overview-fireplace-advice-icon" width="48" height="48" alt="Potassium Firelighter" loading="lazy">
 <div class="overview-fireplace-advice-copy"><strong id="overviewFireplaceAdviceHeading">Potassium Firelighter</strong><p id="overviewFireplaceAdviceSummary"></p></div>
 </div>
-<div id="overviewFireplaceAdviceGains" class="overview-fireplace-advice-gains hidden" aria-label="Extra Spark-based fireplace bonus from one additional Purple fireplace"></div>
-<p id="overviewFireplaceAdviceNote" class="overview-fireplace-advice-note hidden">Estimated extra fireplace bonus from adding one Purple. Assumes continuous Spark generation; does not include what the replaced fireplace loses.</p>
+<div id="overviewFireplaceAdviceGains" class="hidden"></div>
+<p id="overviewFireplaceAdviceNote" class="overview-fireplace-advice-note hidden">Gains are percentage points added to today’s Spark bonus. Fuel changes compare with your current board at today’s strength. Refill times assume active play. Columns count from the left.</p>
 </div>
 </section>
 <section class="panel"><div class="heading"><div><div class="eyebrow">02 · SUSHI STATION</div><h2>Your board</h2></div><span id="boardStatus" class="status">Import a save</span></div><p class="hint">The board reflects your imported save. Select any unlocked plate to inspect its sushi, tier, plate type and Perfecto status.</p><div id="boardPlateSummary" class="legend overview-plate-summary" aria-label="Unlocked plates by type"></div><div class="board-scroll"><div id="board" class="board" aria-label="Sushi Station board"></div><div id="fireplaces" aria-label="Fireplaces below the board"></div></div><p id="boardDetails" class="hint">Your imported tiles will appear here.</p><div id="boardSelection" class="overview-board-selection hidden" role="status" aria-live="polite"></div></section>
@@ -596,4 +596,4 @@
  <p id="labKnowledgeEmpty" class="hint lab-empty-state hidden">No Sushi tiers match the selected filters.</p>
  <p class="hint lab-disclaimer">Permanent tier rewards appear beneath each Sushi name. Knowledge Bonus shows the current effect with its value and the projected next-level effect, including the 2× Perfecto effect where unlocked. The original Perfecto icon marks Perfectos; undiscovered tiers show a base Lv 1 preview only. “Ready to level” means imported EXP reaches the next-level requirement, not an automatic level-up. Missing save data remains unavailable.</p>
 </section></div>
-</main><script id="labEntry" type="module" src="src/app.js?v=1.55.6"></script></body></html>
+</main><script id="labEntry" type="module" src="src/app.js?v=1.55.7"></script></body></html>

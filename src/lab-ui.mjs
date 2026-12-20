@@ -19,7 +19,7 @@ import {getDoublerAccountImpact} from "./doubler-stat-impact.mjs?v=1.55.0";
 import {buildProgressionPurchasePlan,groupProgressionPurchases} from "./progression-roadmap.mjs?v=1.55.0";
 import {parseGameQuantity} from "./progression-calibration.mjs?v=1.17.1";
 import {overviewTierProgress,importAgeText} from "./overview-helpers.mjs?v=1.19.9";
-import {fireplaceOverviewAdvice,formatSparkBonusPoints} from "./fireplace-advice.mjs?v=1.2.0";
+import {fireplaceOverviewAdvice,formatSparkBonusPoints} from "./fireplace-advice.mjs?v=1.55.7";
 
 const $=id=>document.getElementById(id);
 const el=(tag,css="",value)=>{
@@ -489,16 +489,61 @@ export function initializeSushiLab(getSave){
     else icon.classList.add("hidden");
    }
    const gains=$("overviewFireplaceAdviceGains");
+   fireBox.append($("overviewFireplaceAdviceNote"));
    gains.replaceChildren();
-   const hasGains=Array.isArray(fireAdvice.timeGains)&&fireAdvice.timeGains.length>0;
-   for(const item of fireAdvice.timeGains??[]){
-    const gain=el("div","overview-fireplace-advice-gain");
-    gain.append(el("span","",item.label),
-     el("strong","", "+"+formatSparkBonusPoints(item.points)+" pp"));
-    gains.append(gain);
+   const available=!!fireAdvice.scenarios;
+   gains.classList.toggle("hidden",!available);
+   $("overviewFireplaceAdviceNote").classList.toggle("hidden",!available);
+   if(available){
+    const guidance=el("div","spark-guidance");
+    for(const [title,copy] of [["Active",fireAdvice.active],["Idle",fireAdvice.idle]]){
+     const line=el("p");
+     line.append(el("strong","",title+"  "),copy);
+     guidance.append(line);
+    }
+    const toolbar=el("div","spark-tools"),rate=el("input"),label=el("label","","Research time credited ");
+    rate.type="range";rate.min="0";rate.max="100";rate.value="100";
+    const value=el("span");
+    label.append(rate,value);
+    toolbar.append(el("strong","","Projected Spark gains"),label);
+    const cards=el("div","spark-cards");
+    const seconds=f=>{
+     if(f?.seconds==null)return "";
+     const t=f.seconds;
+     return " · "+Number((t>=3600?t/3600:t>=60?t/60:t).toPrecision(3))+(t>=3600?"h":t>=60?"m":"s")+" refill";
+    };
+    const baseline=fireAdvice.current;
+    const now=el("p","",baseline?"Current estimate · "+fmt(baseline.hour)+" Fuel/hr"+seconds(baseline):"Fuel estimate unavailable");
+    const draw=advice=>{
+     value.textContent=rate.value+"%";
+     rate.setAttribute("aria-valuetext",value.textContent);
+     cards.replaceChildren();
+     for(const row of advice.scenarios){
+      const current=row.count===advice.purple;
+      const card=el("div","spark-card"+(current?" is-current":""));
+      card.append(el("strong","",row.count+" Purple"+(current?" · Current":"")));
+      row.gains.forEach((gain,i)=>{
+       const line=el("div","spark-pair");
+       line.append(el("span","",["24 hrs","7 days","30 days"][i]),el("b","","+"+formatSparkBonusPoints(gain)+" pp"));
+       card.append(line);
+      });
+      if(row.blocked){
+       card.append(el("p","",advice.board?"Requires replacing other colors. Fuel cost excluded.":"Board unavailable"));
+      }else{
+       const delta=row.change;
+       const cost=el("p","spark-cost",delta==null?"Fuel unavailable":(delta>0?"+":"")+delta.toFixed(2)+"% Fuel/hr"+seconds(row.fuel));
+       card.append(cost);
+       if(row.columns.length)card.append(el("p","",(row.count>advice.purple?"To Purple":"To Charcoal")+" · "+row.columns.join(", ")));
+      }
+      cards.append(card);
+     }
+    };
+    rate.addEventListener("input",()=>draw(fireplaceOverviewAdvice(data,Number(rate.value))));
+    draw(fireAdvice);
+    const compare=el("details","spark-compare");
+    compare.append(el("summary","","Compare Purple layouts and Fuel costs"),toolbar,el("p","","Use 100% for active play or set your Research AFK rate for idle time."),cards,$("overviewFireplaceAdviceNote"));
+    gains.append(guidance,now,compare);
    }
-   gains.classList.toggle("hidden",!hasGains);
-   $("overviewFireplaceAdviceNote").classList.toggle("hidden",!hasGains);
   }
   renderMissingCards("labMissingPerfectos",entries.filter(x=>x.discovered&&!x.perfecto),
    "All discovered sushi have Perfecto.",hasTracker);

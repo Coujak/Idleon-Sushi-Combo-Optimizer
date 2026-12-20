@@ -1999,31 +1999,22 @@ details summary{cursor:pointer;font-size:12px;font-weight:700;color:#9eb7c9}
  border-radius:9px;background:#1d3e49;padding:4px;
 }
 #lab-overview .overview-fireplace-advice-copy{min-width:0}
-#lab-overview .overview-fireplace-advice-gains{
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
- gap:7px;margin-top:11px;
-}
-#lab-overview .overview-fireplace-advice-gain{
- display:flex;flex-direction:column;gap:2px;
- min-width:0;padding:8px 6px;text-align:center;
- background:#193541;border:1px solid #345461;border-radius:8px;
- font-variant-numeric:tabular-nums;
-}
-#lab-overview .overview-fireplace-advice-gain span{font-size:10px;color:#9ebdc7}
-#lab-overview .overview-fireplace-advice-gain strong{
- font-size:12px;line-height:1.3;color:#d0f3df;
- overflow-wrap:anywhere;
-}
-#lab-overview .overview-fireplace-advice .overview-fireplace-advice-note{
- font-size:10px;color:#8caab6;margin-top:7px;
-}
-@media(max-width:440px){
- #lab-overview .overview-fireplace-advice-gains{grid-template-columns:1fr}
- #lab-overview .overview-fireplace-advice-gain{
-  flex-direction:row;align-items:center;justify-content:space-between;
-  padding:7px 10px;
- }
-}
+#overviewFireplaceAdviceGains{font-size:12px;color:#bdd3de}
+.spark-guidance,.spark-cards{display:grid;gap:9px;margin:10px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr))}
+.spark-compare summary{cursor:pointer;color:#d2baff;font-weight:700;padding:12px 0 4px}
+.spark-guidance strong{margin-right:6px}
+.spark-tools,.spark-tools label,.spark-pair{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between}
+.spark-tools{border-top:1px solid #315767;padding-top:12px;margin-top:12px}
+.spark-tools label{min-width:0;max-width:100%}
+.spark-tools input[type=range]{width:120px;max-width:75%;min-width:0;padding:0;accent-color:#bca5fc}
+.spark-tools span{min-width:4ch}
+.spark-card{min-width:0;padding:12px;border:1px solid #355664;border-radius:9px;background:#172b3b;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.spark-card.is-current{border-color:#75cabe}
+#lab-overview .spark-card strong{color:#d2baff}
+.spark-pair{margin-top:7px}
+.spark-pair b{color:#a0e7cf}
+#lab-overview .spark-card p:first-of-type{border-top:1px solid #355664;padding-top:7px;margin-top:9px}
+#lab-overview .overview-fireplace-advice .overview-fireplace-advice-note{font-size:11px;color:#aac0c7}
 
 /* Doubler Advisor: selectable category tags and account-aware plan. */
 .lab-doubler-filters{

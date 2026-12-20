@@ -4,16 +4,16 @@ import {readFileSync,existsSync} from "node:fs";
 import {fireplaceOverviewAdvice,sparkFireplaceBonus,formatSparkBonusPoints} from "../src/fireplace-advice.mjs";
 import {sushiUpgradeIconPath} from "../src/sushi-reference.mjs";
 
-function saveWith({sparks=100,fires=[0,1,2,3,4],potassium=1}={}){
+function saveWith({sparks=100,fires=Array(15).fill(0),potassium=1}={}){
  const upgrades=Array(45).fill(0);upgrades[25]=potassium;
  upgrades[24]=1;upgrades[26]=1;upgrades[27]=1;
  const tiles=Array(120).fill(-1);
  tiles[0]=50;tiles[1]=40;tiles[15]=40;
- return {sushi:[[],[],upgrades,[],[0,0,sparks]],tiles,fires};
+ return {eventShop66:false,sushi:[[],[],upgrades,[],[0,0,sparks],Array(64).fill(0),[],Array(64).fill(0)],tiles,fires};
 }
 test("A fixed number of Sparks gives diminishing bonus and doubling adds a fixed increment",()=>{
  const perDouble=sparkFireplaceBonus(2_000)-sparkFireplaceBonus(1_000);
- assert.ok(Math.abs(perDouble-(.2+Math.log10(2)))<1e-10);
+ assert.ok(Math.abs(perDouble-(.2+Math.log(2)/2.30259))<1e-10);
  assert.ok(Math.abs(perDouble-
   (sparkFireplaceBonus(2_000_000)-sparkFireplaceBonus(1_000_000)))<1e-10);
  assert.ok(sparkFireplaceBonus(100+86400)-sparkFireplaceBonus(100)>
@@ -22,29 +22,41 @@ test("A fixed number of Sparks gives diminishing bonus and doubling adds a fixed
 });
 test("Overview explains Potassium when it is not unlocked",()=>{
  const item=fireplaceOverviewAdvice(saveWith({potassium:0,sparks:100,fires:[0,1,2]}));
- assert.match(item.heading,/not unlocked/i);
- assert.match(item.detail,/Charcoal for Fuel/);
+ assert.match(item.summary,/not unlocked/i);
+ assert.equal(item.scenarios,undefined);
 });
-test("Low Spark accounts see idle-growth guidance instead of a universal all-purple rule",()=>{
- const item=fireplaceOverviewAdvice(saveWith({sparks:100,fires:[0,0,0]}));
- assert.match(item.heading,/Consider one Potassium/);
- assert.match(item.summary,/Worth considering while idling/);
- assert.equal(item.weakestCharcoal.column,3);
+test("Charcoal swaps minimize Fuel loss without changing the imported board",()=>{
+ const save=saveWith(),before=structuredClone(save);
+ const a=fireplaceOverviewAdvice(save);
+ assert.deepEqual(a.scenarios.map(r=>r.count),[1,5,10,15]);
+ assert.deepEqual(a.scenarios[0].columns,[3]);
+ assert.equal(a.scenarios[0].change,0);
+ assert.ok(a.scenarios.at(-1).change<0);
+ assert.ok(a.scenarios.at(-1).fuel.seconds>a.current.seconds);
+ assert.deepEqual(save,before);
+ assert.match(a.idle,/Once Fuel is full/);
+ save.sushi[4][0]=1e20;
+ assert.match(fireplaceOverviewAdvice(save).idle,/Fuel is full/);
 });
-test("High Spark accounts see diminishing returns and relevant alternatives",()=>{
- const item=fireplaceOverviewAdvice(saveWith({sparks:1e9,fires:[0,1,2,3,4]}));
- assert.match(item.heading,/productive fireplaces/);
- assert.match(item.detail,/Barium for Bucks/);
- assert.match(item.detail,/Copper for active merges/);
- assert.match(item.detail,/Lithium for Knowledge EXP/);
- assert.equal(item.counts[4],1);
- assert.ok(item.marginalSparkPointsPerDay<.01);
+test("Keep other colors intact and restore the strongest Purple column first",()=>{
+ const a=fireplaceOverviewAdvice(saveWith({fires:[4,4,0,...Array(12).fill(3)]}));
+ const [one,current,five]=a.scenarios;
+ assert.deepEqual(one.columns,[1]);
+ assert.ok(one.change>0);
+ assert.equal(current.count,2);
+ assert.equal(current.change,0);
+ assert.ok(five.blocked);
+ assert.equal(five.fuel,undefined);
+ assert.deepEqual(five.columns,[]);
 });
-test("Missing Spark amounts do not produce invented percentages",()=>{
- const missing=saveWith();missing.sushi[4][2]=undefined;
- const item=fireplaceOverviewAdvice(missing);
- assert.match(item.heading,/data unavailable/);
- assert.equal(item.sparkBalance,null);
+test("Incomplete boards and missing Spark data do not produce invented estimates",()=>{
+ const save=saveWith();
+ save.tiles=[];
+ assert.equal(fireplaceOverviewAdvice(save).current,null);
+ save.fires=[];
+ assert.equal(fireplaceOverviewAdvice(save).scenarios,undefined);
+ save.sushi[4][2]=undefined;
+ assert.match(fireplaceOverviewAdvice(save).summary,/data unavailable/);
  assert.equal(fireplaceOverviewAdvice(null),null);
 });
 test("Overview puts the Fireplace card at the bottom of the whole Account Dashboard",()=>{
@@ -70,20 +82,18 @@ test("Overview puts the Fireplace card at the bottom of the whole Account Dashbo
 });
 
 
-test("One additional Potassium shows the extra strength gained after 1h, 24h and 7d",()=>{
- const save=saveWith({sparks:100_000,fires:[0,4,1,2,3]});
- const advice=fireplaceOverviewAdvice(save);
- assert.deepEqual(advice.timeGains.map(x=>x.label),["1 hour","24 hours","7 days"]);
- for(const [i,seconds] of [3600,86400,604800].entries()){
-  const baseline=100_000+seconds; // one existing Purple
-  const gained=sparkFireplaceBonus(baseline+seconds)-sparkFireplaceBonus(baseline);
-  assert.ok(Math.abs(advice.timeGains[i].points-gained)<1e-12);
-  assert.ok(gained>0);
+test("Projected gains use total Purple count and credited Research time capped at 100%",()=>{
+ const save=saveWith({sparks:100000,fires:Array(15).fill(4)});
+ for(const rate of [0,50,100,150]){
+  const a=fireplaceOverviewAdvice(save,rate);
+  assert.match(a.idle,/already generate/);
+  for(const row of a.scenarios){
+   const expected=[1,7,30].map(d=>sparkFireplaceBonus(100000+86400*d*row.count*Math.min(1,rate/100))-sparkFireplaceBonus(100000));
+   assert.deepEqual(row.gains,expected);
+  }
  }
- assert.match(advice.summary,/Charcoal|Barium|Lithium|Fuel|Bucks|Knowledge/);
- assert.ok(advice.timeGains[0].points<advice.timeGains[1].points);
- assert.match(advice.timeGainCaption,/excludes lost effects/);
- assert.match(formatSparkBonusPoints(.001234),/^0\.001/);
+ assert.equal(sparkFireplaceBonus(.1),0);
+ assert.equal(formatSparkBonusPoints(0),"0");
 });
 test("Potassium image uses the actual installed upgrade icon",()=>{
  const path=sushiUpgradeIconPath(25);
@@ -96,5 +106,5 @@ test("Potassium image uses the actual installed upgrade icon",()=>{
  assert.match(html,/id="overviewFireplaceAdviceGains"/);
  assert.match(html,/id="overviewFireplaceAdviceNote"/);
  assert.match(ui,/sushiUpgradeIconPath\(25\)/);
- assert.match(ui,/fireAdvice\.timeGains/);
+ assert.match(ui,/fireAdvice\.scenarios/);
 });

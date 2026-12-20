@@ -1,6 +1,6 @@
-// Lightweight, save-aware advice for the Overview board. This is not an
-// optimizer: goals, play time and the cost of losing other fireplace effects
-// cannot be inferred from an imported save alone.
+import {estimateSushiFuelEconomy} from "./perfecto-fuel.mjs?v=1.55.0";
+import {calculateKnowledgeFireplaceStrength} from "./knowledge-creation-exp.mjs?v=1.0.2";
+
 const RATE_PER_DAY=86400;
 const finiteNonnegative=value=>{
  if(value===null||value===undefined||value==="")return null;
@@ -9,86 +9,67 @@ const finiteNonnegative=value=>{
 export function sparkFireplaceBonus(sparks){
  const s=finiteNonnegative(sparks);
  if(s===null)return null;
- return s>0?.2*Math.log2(s)+Math.log10(s):0;
+ return calculateKnowledgeFireplaceStrength([],s).sparkBonus;
 }
 export function formatSparkBonusPoints(value){
+ if(value===0)return "0";
  if(value>=.1)return value.toFixed(2);
- if(value>=.001)return value.toFixed(3);
+ if(value>=.001)return value.toFixed(4);
  if(value>=.00001)return value.toFixed(5);
  return value.toExponential(2).replace(/e\+?/i,"E");
 }
-const fireNames=["Charcoal","Barium","Copper","Lithium","Potassium"];
-export function fireplaceOverviewAdvice(save){
+
+// Keep other colors intact. Removing the smallest Charcoal totals first
+// minimizes lost Fuel. Restoring the largest Purple columns maximizes it.
+export function fireplaceOverviewAdvice(save,credit=100){
  if(!save)return null;
- const fires=save.fires,levels=save.sushi?.[2],raw=save.sushi?.[4];
- if(!Array.isArray(fires)||!fires.some(type=>Number.isInteger(type)&&type>=0&&type<=4))
-  return {heading:"Fireplace advice unavailable",summary:
-   "Import a save with fireplace colors to see a recommendation.",detail:""};
- const counts=fireNames.map((_,id)=>fires.filter(type=>type===id).length);
- const purple=counts[4],sparkBalance=finiteNonnegative(raw?.[2]);
- const potassiumUnlocked=Array.isArray(levels)&&levels.length>25?
-  Number(levels[25])>0:null;
- const unlocked=id=>Array.isArray(levels)&&Number(levels[id])>0;
- const alternatives=[
-  "Charcoal for Fuel",
-  unlocked(27)?"Barium for Bucks":null,
-  unlocked(24)?"Copper for active merges":null,
-  unlocked(26)?"Lithium for Knowledge EXP":null
- ].filter(Boolean).join(" · ");
- const colors="Current fireplaces: "+counts.map((n,id)=>n+" "+fireNames[id]).join(", ")+".";
- const weakestCharcoal=fires.map((kind,col)=>{
-  if(kind!==0)return null;
+ const heading="Potassium Advisor";
+ const unavailable=summary=>({heading,summary});
+ const {fires,tiles,sushi}=save;
+ const unlock=finiteNonnegative(sushi?.[2]?.[25]);
+ if(unlock===0)return unavailable("Potassium is not unlocked yet.");
+ if(unlock===null)return unavailable("Potassium unlock data unavailable.");
+ const sparkBalance=finiteNonnegative(sushi?.[4]?.[2]);
+ if(sparkBalance===null)return unavailable("Spark data unavailable.");
+ if(!Array.isArray(fires)||fires.length!==15||Array.from(fires).some(f=>!Number.isInteger(f)||f<0||f>4))
+  return unavailable("Import all 15 fireplace colors to compare layouts.");
+ const purple=fires.filter(f=>f===4).length;
+ const sparkBonus=sparkFireplaceBonus(sparkBalance);
+ const rate=Math.min(100,finiteNonnegative(credit)??100)/100;
+ const project=count=>[1,7,30].map(days=>
+  sparkFireplaceBonus(sparkBalance+count*RATE_PER_DAY*days*rate)-sparkBonus);
+ const board=Array.isArray(tiles)&&tiles.length===120&&Array.from(tiles).every(Number.isInteger);
+ const columns=board?fires.map((type,i)=>{
   let total=0;
-  for(let row=0;row<8;row++){
-   const tile=Number(save.tiles?.[row*15+col]??-1);
-   if(Number.isInteger(tile)&&tile>=0)total+=tile+1;
-  }
-  return {column:col+1,tierTotal:total};
- }).filter(Boolean).sort((a,b)=>a.tierTotal-b.tierTotal||a.column-b.column)[0]??null;
- const suggestion=weakestCharcoal?
-  " If changing a Charcoal fireplace, column "+weakestCharcoal.column+
-  " has the lowest sushi-tier total of your current Charcoal columns, so it sacrifices the least Charcoal Fuel contribution.":
-  " Avoid replacing a useful Barium, Copper or Lithium column without considering its purpose.";
- if(potassiumUnlocked===false)
-  return {heading:"Potassium is not unlocked yet",
-   summary:"Potassium is locked. Keep your current fireplace bonuses.",
-   detail:alternatives+". "+colors,counts,purple,sparkBalance,weakestCharcoal};
- if(sparkBalance===null)
-  return {heading:"Potassium: Spark data unavailable",
-   summary:"Spark balance is missing, so Purple cannot be assessed yet.",
-   detail:alternatives+". "+colors,counts,purple,sparkBalance,weakestCharcoal};
- // Compare one MORE Purple fireplace with keeping the current mix.
- // Existing Purple fires generate Sparks in both scenarios.
- const timeGains=[
-  {label:"1 hour",seconds:3600},
-  {label:"24 hours",seconds:RATE_PER_DAY},
-  {label:"7 days",seconds:7*RATE_PER_DAY}
- ].map(({label,seconds})=>{
-  const current=sparkBalance+purple*seconds;
-  const extra=current+seconds;
-  return {label,points:sparkFireplaceBonus(extra)-sparkFireplaceBonus(current)};
+  for(let j=i;j<120;j+=15)total+=Math.max(0,tiles[j]+1);
+  return {type,i,total};
+ }):[];
+ const orange=columns.filter(c=>c.type===0).sort((a,b)=>a.total-b.total);
+ const restore=columns.filter(c=>c.type===4).sort((a,b)=>b.total-a.total);
+ const fuel=layout=>{
+  if(!board||!Array.isArray(sushi[2])||sushi[2].length<26||!Array.isArray(sushi[7])||!Array.isArray(sushi[5]))return null;
+  const e=estimateSushiFuelEconomy({...save,fires:layout});
+  if(!(e.generationPerHour>0&&Number.isFinite(e.generationPerHour)))return null;
+  return {capacity:e.capacity,hour:e.generationPerHour,seconds:!e.excludesEventCapacityBonus&&e.capacity>0?3600*e.capacity/e.generationPerHour:null};
+ };
+ const current=fuel(fires);
+ const scenarios=[...new Set([1,5,10,15,...(purple?[purple]:[])])].sort((a,b)=>a-b).map(count=>{
+  const diff=count-purple;
+  const swaps=(diff>0?orange:restore).slice(0,Math.abs(diff));
+  const row={count,gains:project(count),columns:swaps.map(c=>c.i+1)};
+  if(swaps.length!==Math.abs(diff))return {...row,columns:[],blocked:true};
+  const layout=fires.slice();
+  for(const {i} of swaps)layout[i]=diff>0?4:0;
+  const after=diff===0?current:fuel(layout);
+  return {...row,fuel:after,change:after&&current?100*(after.hour/current.hour-1):null};
  });
- const marginal=timeGains[1].points;
- const gainText="Extra Spark-based fireplace strength from one additional Purple fireplace: "+
-  timeGains.map(item=>item.label+" +"+formatSparkBonusPoints(item.points)+" percentage points").join("; ")+
-  ". Assumes continuous +1 Spark/second; losses from replacing another fireplace are not included.";
- let heading,summary;
- if(marginal>=.1){
-  heading=purple?"Keep Potassium for passive Spark growth":"Consider one Potassium while idling";
-  summary=purple?
-   "Good for passive Sparks: your Purple fireplaces improve all fireplace bonuses over time. Keep Charcoal for Fuel or other firelighters when you need their immediate effects.":
-   "Worth considering while idling: Purple builds Sparks that boost all fireplaces. It replaces a Fuel, Bucks, or Knowledge benefit, so avoid switching an important column.";
- }else if(marginal>=.01){
-  heading="Potassium is optional";
-  summary="Optional: Purple adds Sparks over time, but the strength gained is slowing. Keep Charcoal for Fuel, Barium for Bucks, or Lithium for Knowledge when those matter more.";
- }else{
-  heading="Favor productive fireplaces over more Potassium";
-  summary=purple?
-   "Avoid adding more Purple for now: the extra Spark bonus is small, while replacing a fireplace loses its immediate effect. Favor Fuel, Bucks, or Knowledge instead.":
-   "Avoid swapping a productive fire to Purple for now: the added Spark bonus is small. Keep Charcoal for Fuel, Barium for Bucks, or Lithium for Knowledge.";
- }
- return {heading,summary,detail:gainText+" "+alternatives+"."+suggestion,
-  counts,purple,sparkBalance,weakestCharcoal,marginalSparkPointsPerDay:marginal,
-  timeGains,timeGainCaption:"Extra fireplace-strength bonus from adding 1 Purple · assumes continuous +1 Spark/sec; excludes lost effects from the replaced fireplace.",
-  colors};
+ const full=current?.seconds!=null&&finiteNonnegative(sushi[4][0])>=current.capacity;
+ const active=restore.length?"Restore column "+(restore[0].i+1)+" to Charcoal first if you need more Fuel.":
+  orange.length?"Keep Charcoal while cooking if Fuel limits you.":"Use Charcoal if Fuel limits you.";
+ const idle=!board?"Board data unavailable. Only Spark gains can be estimated.":
+  purple===15?"All 15 fireplaces already generate Sparks.":
+  orange.length?(full?"Fuel is full. ":"Once Fuel is full, ")+(full?"Try":"try")+" Purple in column "+(orange[0].i+1)+" first for the smallest Fuel loss.":
+  "More Purple would replace Bucks, merge or Knowledge effects.";
+ return {heading,sparkBalance,sparkBonus,purple,active,idle,current,scenarios,board,
+  summary:Math.floor(sparkBalance).toLocaleString("en-US")+" Sparks · +"+sparkBonus.toFixed(3)+"% fireplace strength from Sparks · "+purple+"/15 Purple"};
 }
