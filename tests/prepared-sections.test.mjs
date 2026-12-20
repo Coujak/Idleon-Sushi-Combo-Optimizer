@@ -42,11 +42,14 @@ test("Custom and unsupported layouts are not inaccurately labeled",()=>{
  assert.equal(getPreparedBoardSections(candidate,broken),null);
 });
 
-test("Planner omits current board and numbers sections dynamically",()=>{
+test("Combo workspace shows one view at a time and opens on the merge sequence",()=>{
  const code=readFileSync(new URL("../src/app.js",import.meta.url),"utf8");
  assert.ok(!code.includes('make("0 · Current slot layout"'));
- assert.match(code,/if\(showSlotRecommendation\)make\(/);
- assert.match(code,/heading\.textContent=sectionNumber\+" · Interactive merge sequence"/);
+ const workspace=readFileSync(new URL("../src/combo-workspace.mjs",import.meta.url),"utf8");
+ assert.ok(code.includes("mountComboViews({root:workspace"));
+ assert.ok(workspace.includes('["Slot layout","Preparation","Merge sequence"]'));
+ assert.ok(workspace.includes("show(panel,i===index)"));
+ assert.ok(workspace.includes("choose(2)"));
  assert.match(code,/getPreparedBoardSections\(solution,recommendedSlots\)/);
 });
 

@@ -1,3 +1,4 @@
+import {setupComboModes,comboStats,mountComboViews,tierChecklist} from "./combo-workspace.mjs?v=1.56.0";
 import {checkSettledReplay} from "./settled-replay.mjs";
 import {createV6Search,screenV6Candidate,v6Budget} from "./v6-search.mjs?v=1";
 import {randomSource,mutateCandidate} from "./custom-split-search.mjs?v=7";
@@ -55,7 +56,12 @@ function setComboScoreBubble(running,score=null){
  $("solverScore").textContent=Number.isFinite(score)?formatCompactNumber(score):"—";
 }
 function cancelRunningSearch(){activeSearch?.abort();}
-function disposeReplay(){replayCleanup();replayCleanup=()=>{};}
+function disposeReplay(){
+ replayCleanup();replayCleanup=()=>{};
+ preparedOutlineCleanup();preparedOutlineCleanup=()=>{};
+ for(const id of ["solverResults","solverScoreBubble","optimizerProgress","cmError"])$(id).classList.add("hidden");
+ $("solverSteps").replaceChildren();
+}
 function decodeSave(input){
   if(!input||typeof input!=="object")throw Error("Expected a JSON object.");
   const raw=input.data?.Sushi??input.Sushi;
@@ -494,7 +500,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   const chain=Math.floor(Math.min(25,Math.max(0,Number($("chainLimit").value)||0)));
   const slots=imported.slots.slice(0,BOARD_CELLS);
   const positions=slots.map((v,i)=>v>=0?i:-1).filter(i=>i>=0);
-  if(positions.length<2){$("solverNote").textContent="At least two unlocked slots are required.";$("solverSteps").replaceChildren();return;}
+  if(positions.length<2)throw Error("At least two unlocked slots are required.");
   $("solverNote").textContent="Searching prepared tier layouts…";
   const mode="descending domino";
   const foundInfo=foundId?FOUND_CONFIGURATIONS.find(config=>config.id===foundId):null;
@@ -958,10 +964,12 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   if(settled.firstDifference){
     $("timingDetails").textContent+=" Waiting for each Wind cascade changes action "+settled.firstDifference+
       (settled.blocked?". Action "+settled.blocked+" then becomes invalid.":". Settled score: "+formatCompactNumber(settled.score)+".");
-    $("timingStatus").textContent+=" · Check Wind timing";
+    $("timingStatus").textContent=timing.valid?"Wind timing changes this route":"Combo timeout and Wind timing risks";
     $("timingStatus").className="timing-bad";
   }
   setComboScoreBubble(false,result.score);
+  comboStats({solution,timing,settled,best:imported.sushi[4]?.[8],
+   name:custom?"Custom board":optimizerModeLabel});
   $("solverMoves").textContent=verified.merges;
   $("solverRepositions").textContent=verified.repositions;
   $("solverNote").textContent=(custom?"Custom board · V6 full-sequence refinement. ":
@@ -983,27 +991,21 @@ async function showSolver(signal,foundId=null,savedOnly=false){
    "). Historical scores do not transfer to these settings.";
   if(!custom&&protectTier64)$("solverNote").textContent+=" The protected Tier "+(maxTier>=64?maxTier:64)+" is placed in the first unlocked slot of the suggested layout."; 
   preparedOutlineCleanup();preparedOutlineCleanup=()=>{};
-  const root=$("solverSteps");root.replaceChildren();
-  const movedFrom=slots.filter((v,i)=>v>=0&&recommendedSlots[i]<0).length;
-  const changedTypes=slots.filter((v,i)=>v>=0&&recommendedSlots[i]>=0&&v!==recommendedSlots[i]).length;
+  const workspace=$("solverSteps");
+  const panels=["slots","prep","sequence"].map(name=>{
+    const panel=document.createElement("div");panel.className="cm-"+name;
+    workspace.append(panel);return panel;
+  });
+  let root=panels[0];
+  const changed=slots.filter((v,i)=>v!==recommendedSlots[i]).length;
   const layoutInfo=document.createElement("p");layoutInfo.className="hint";
-  layoutInfo.textContent="Slot arrangement: "+(solution.layoutName??"Current positions")+". "+movedFrom+" slots need a new position; "+changedTypes+" positions change plate type. Keep all owned plate types. Empty the sushi from any slot before moving it. This is a combo-score comparison, not a Bucks/EXP production forecast.";
+  layoutInfo.textContent=hasSlotLayoutChanges(slots,recommendedSlots)?
+   changed+" highlighted positions differ. Empty those plates before moving them. Hover to see each change.":
+   "Your current plates already match the plan.";
   root.append(layoutInfo);
-  if(movedFrom||changedTypes){
-    const moves=document.createElement("p");moves.className="hint";
-    const remove=slots.map((v,i)=>v>=0&&v!==recommendedSlots[i]?i+1:null).filter(Boolean);
-    const add=recommendedSlots.map((v,i)=>v>=0&&v!==slots[i]?i+1:null).filter(Boolean);
-    moves.textContent="Rearrangement guide (positions counted left to right, top to bottom): Empty sushi from slots being moved. Move plates out of positions "+(remove.join(", ")||"none")+" and place the same plate types into the recommended positions "+(add.join(", ")||"none")+". Use the colored boards below to match each plate type; you may need temporary empty positions to swap plates.";
-    root.append(moves);
-  }
   const sections=custom?null:getPreparedBoardSections(solution,recommendedSlots);
   const comparison=comparePreparedBoard(imported.tiles,slots,solution.board,recommendedSlots);
-  const showSlotRecommendation=hasSlotLayoutChanges(slots,recommendedSlots);
-  let sectionNumber=1;
-  function make(label,values,showTiers,sectionInfo=null,slotLayoutHeading=false){
-    const h=document.createElement("h3");h.textContent=sectionNumber+" · "+label;
-    if(slotLayoutHeading)h.id="optimizerSlotLayout";
-    root.append(h);sectionNumber++;
+  function make(values,showTiers,sectionInfo=null){
     let guide=null,supply=null,chainGuide=null;
     if(sectionInfo){
       guide=document.createElement("div");guide.className="prepared-section-guide";
@@ -1075,6 +1077,11 @@ async function showSolver(signal,foundId=null,savedOnly=false){
       else if(slot>=0&&!showTiers){const dot=document.createElement("span");dot.className="slot-marker";dot.textContent="•";cell.append(dot);}
       const role=sectionInfo?.roles[i]==="supply"?(sectionInfo.protectedPosition!==null&&i===sectionInfo.protectedPosition?" · Protected anchor / supply section":" · Supply / tools"):sectionInfo?.roles[i]==="chain"?" · Fixed Wind chain":"";
       cell.title="Position "+(i+1)+" · "+(SLOT_NAMES[slot]??"Locked")+(showTiers&&tier>0?" · Tier "+tier:"")+role;
+      if(!showTiers&&slots[i]!==slot){
+        cell.classList.add("cm-change");
+        cell.textContent="↔";
+        cell.title="Position "+(i+1)+" · "+(SLOT_NAMES[slots[i]]??"Empty")+" → "+(SLOT_NAMES[slot]??"Empty");
+      }
       grid.append(cell);
     }
     if(sectionInfo){
@@ -1130,11 +1137,14 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     }
     scroll.append(grid);root.append(scroll);
   }
-  if(showSlotRecommendation)make("Recommended slot layout ("+(solution.layoutName??"current")+")",[],false,null,true);
-  make(custom?"Your custom starting board":"Recommended prepared sushi tiers (not your current inventory)",solution.board,true,sections);
-  renderComboReport(root,{solution,previousBest:dualSplit?previousRecord:null});
-  const heading=document.createElement("h3");heading.textContent=sectionNumber+" · Interactive merge sequence";root.append(heading);
-  const intro=document.createElement("p");intro.className="hint";intro.textContent="The board shows the selected step. Blue FROM and green TO labels mark the upcoming move; purple highlights show Wind upgrades. Use the step list or playback controls to follow the sequence.";root.append(intro);
+  make([],false);
+  root=panels[1];
+  root.append(tierChecklist(solution.board,recommendedSlots,imported.tiles));
+  make(solution.board,true,sections);
+  $("cmReport").replaceChildren();
+  renderComboReport($("cmReport"),{solution,previousBest:dualSplit?previousRecord:null});
+  root=panels[2];
+  let views;
   const layout=document.createElement("div");layout.className="merge-layout";
   layout.tabIndex=0;
   layout.setAttribute("role","region");
@@ -1362,6 +1372,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   function displayStep(step){
     cancelFlight();
     selected=Math.max(0,Math.min(result.moves.length,step));
+    views?.step();
     indicator.textContent="Step "+selected+" / "+result.moves.length;
     seek.value=String(selected);
     seek.style.setProperty("--merge-seek-progress",
@@ -1467,12 +1478,15 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   }
   addStep("Prepared board","All Sushi positioned · combo not started",0);
   replayGuide.forEach((item,i)=>{
-    const risk=!timing.events[i].safe;
+    const timeoutRisk=!timing.events[i].safe;
+    const windRisk=item.step===settled.firstDifference||item.step===settled.blocked;
+    const risk=timeoutRisk||windRisk;
     addStep(item.action+" · "+item.short,
       "+"+formatCompactNumber(item.score)+" pts · "+
       (item.windUpgrades?item.windUpgrades+" Wind · ":"")+
       "Total "+formatCompactNumber(cumulative[i+1])+
-      (risk?" · Timeout risk":""),
+      (timeoutRisk?" · Timeout risk":"")+
+      (windRisk?(item.step===settled.blocked?" · Blocked if Wind settles":" · Wind timing differs"):""),
       item.step,{wind:item.windUpgrades>0,risk});
   });
   function showPlaybackState(playing){
@@ -1567,7 +1581,9 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   const finishWhenResized=()=>finishFlight();
   document.addEventListener("visibilitychange",pauseWhenHidden);
   window.addEventListener("resize",finishWhenResized);
+  views=mountComboViews({root:workspace,panels,player,board:boardGrid,moves:result.moves,finish:finishFlight});
   replayCleanup=()=>{
+    views.dispose();
     player.dispose();
     cancelFlight();
     document.removeEventListener("visibilitychange",pauseWhenHidden);
@@ -1761,6 +1777,7 @@ async function executeConfiguredSearch(foundId=null,savedOnly=false){
   disposeReplay();
   const controller=new AbortController();
   activeSearch=controller;
+  $("cmModes").inert=true;
   controller.keepBestRequested=false;controller.hasResult=false;
   const runButton=$("runSolver"),foundButton=$("runFoundConfiguration");
   const button=foundId?foundButton:runButton;
@@ -1784,10 +1801,11 @@ async function executeConfiguredSearch(foundId=null,savedOnly=false){
     await showSolver(controller.signal,foundId,savedOnly);
     if(!controller.keepBestRequested)throwIfCancelled(controller.signal);
     $("solverResults").classList.remove("hidden");
+    $("solverScoreBubble").classList.add("hidden");
     $("optimizerProgressText").textContent=controller.keepBestRequested?
      "Stopped early · This run's best result ready":"Complete · Results ready";
     requestAnimationFrame(()=>{
-      const target=$("optimizerSlotLayout");
+      const target=$("cmStats");
       if(target)target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
     });
   }catch(e){
@@ -1801,9 +1819,17 @@ async function executeConfiguredSearch(foundId=null,savedOnly=false){
       $("optimizerProgressText").textContent="Optimization failed";
     }
   }finally{
-    if(activeSearch===controller)activeSearch=null;
+    if(activeSearch===controller){
+      activeSearch=null;
+      $("cmModes").inert=false;
+      $("optimizerProgress").classList.add("hidden");
+      if($("solverResults").classList.contains("hidden")){
+        $("cmError").textContent=$("solverNote").textContent;
+        $("cmError").classList.remove("hidden");
+      }
+    }
     runButton.disabled=false;runButton.textContent="Run optimizer";
-    foundButton.textContent="Replay found board";
+    foundButton.textContent="Replay experiment";
     updateFoundButton();
     updateCancelControls("idle");
     for(const id of ["clearResearchHistory","viewResearchBest","exportResearch","importResearch"])
@@ -1817,5 +1843,6 @@ $("runFoundConfiguration").addEventListener("click",()=>{
  if(foundId)executeConfiguredSearch(foundId);
 });
 
+setupComboModes(disposeReplay);
 // All startup controls and planners are now initialized.
 document.dispatchEvent(new Event("lab-ready"));

@@ -5128,3 +5128,67 @@ details summary{cursor:pointer;font-size:12px;font-weight:700;color:#9eb7c9}
  #perfectoBoard{grid-template-columns:repeat(15,38px);grid-auto-rows:49px;gap:2px;padding:4px}
  #perfectoBoard img{max-width:25px;max-height:25px}
 }
+
+/* Combo Meter workspace */
+#solver .cm-tabs,.cm-bar,.cm-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#solver .cm-tabs{padding:5px;border:1px solid #33495e;border-radius:13px;background:#0d1b28}
+#solver .cm-tabs button,.cm-tools button,.cm-bar>button{
+ flex:1 1 auto;font:inherit;font-weight:700;font-size:13px;min-height:38px;
+ border-radius:9px;padding:8px 14px;border:1px solid transparent;cursor:pointer;
+ background:#203447;color:#c9dbea;white-space:normal
+}
+#solver .cm-tabs button{background:transparent}
+#solver .cm-tabs button:hover,.cm-tools button:hover,.cm-bar>button:hover{background:#2b4759}
+#solver .cm-tabs button[aria-pressed=true],#solver .cm-tools [aria-pressed=true]{
+ color:#c4ffef;border-color:#51c9b1;background:#1c514e
+}
+.cm-bar{justify-content:space-between;margin-bottom:12px}
+.cm-bar>button,.cm-tools button{flex:0 1 auto}
+.cm-tools{margin:8px 0 14px}
+#solver #cmSettings{display:flex;flex-wrap:wrap;align-items:end;padding:14px}
+#cmSettings .optimizer-mode-select{flex:1 1 260px}
+#cmSettings .optimizer-run-actions{flex:1 1 200px;order:1;align-self:end}
+#cmSettings #cmAdvanced{order:2;flex-basis:100%;min-width:0}
+#cmSettings .custom-optimizer-setting{flex:1 1 175px;min-width:0}
+#cmSettings .custom-search-estimate{flex-basis:100%}
+.cm-fields,.cm-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin-top:14px}
+.cm-checks label{display:flex;align-items:center;gap:7px;padding:9px;border-radius:8px;background:#203447;cursor:pointer}
+.cm-checks input{accent-color:#66d4b7}
+.cm-checks small{margin-left:auto;color:#b4cadd}
+.cm-fold,#cmResearch .mode-comparison{min-width:0;background:#112333;border:1px solid #304558;border-radius:11px;padding:12px 16px;margin:10px 0}
+#solver .cm-fold summary,#cmAdvanced summary,#cmResearch summary{font-size:13px;cursor:pointer;color:#b3d8e9;font-weight:700}
+#cmResearch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;align-items:start}
+#cmResearch:has(details[open]){grid-template-columns:1fr}
+#cmStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 8px;scroll-margin-top:10px}
+#cmStats div{padding:14px;background:linear-gradient(130deg,#26324c,#183646);border:1px solid #3b5367;border-radius:12px;overflow-wrap:anywhere}
+#cmStats small{display:block;color:#bed1e3;font-size:12px;font-weight:700}
+#cmStats strong{display:block;color:#eff7ff;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums}
+#cmStats div:first-child strong{color:#88efd1}
+#cmStats p{grid-column:1/-1;margin:0}
+#cmWarning,#cmError,.cm-feedback{background:#382d25;border:1px solid #79593c;color:#ffda9d;border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.5}
+.cm-feedback{background:#183b39;border-color:#357168;color:#b8fbe6}
+#solverSteps{min-width:0;max-width:100%;margin:12px auto}
+#solverSteps:fullscreen,#solverSteps.cm-expanded{box-sizing:border-box;background:#101c29;width:100%;height:100%;max-width:none;overflow:auto;padding:18px;margin:0}
+#solverSteps.cm-expanded{position:fixed;inset:0;z-index:99999}
+#solverSteps:is(:fullscreen,.cm-expanded) .merge-layout{max-width:min(100%,196vh);margin:auto}
+#solver .cm-change{box-shadow:inset 0 0 0 2px #ffda80;color:#ffda80;font-size:21px;font-weight:900;opacity:1}
+#solver .cm-practice .tile{cursor:crosshair;user-select:none;touch-action:none}
+#solver .cm-practice .tile.cm-picked{outline:3px solid #ffda80;opacity:1;filter:none}
+#solver .cm-practice img{pointer-events:none}
+@media(max-width:720px){
+ #cmStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #cmResearch{grid-template-columns:minmax(0,1fr)}
+ #solver .cm-tabs button,.cm-bar>button,.cm-tools button{font-size:12px;padding:7px 9px}
+ #solver .cm-tabs,.cm-tools{width:100%;gap:4px}
+ #solver .cm-tools button{flex:auto}
+ #cmSettings>*{min-width:0;max-width:100%}
+ #solverSteps:fullscreen,#solverSteps.cm-expanded{padding:6px}
+}
+
+#solver>#cmAdvanced label{display:grid;gap:6px;color:#bed1e3;font-size:12px}
+#solver>#cmAdvanced input{border-radius:8px;padding:9px;color:#eff7ff;border:1px solid #354b60;background:#19283a;min-width:0;width:100%}
+@media(max-width:720px){
+ #solver .merge-board{min-width:555px}
+ #solver .merge-board .merge-next-marker{font-size:8px;padding:1px}
+ #solver .cm-practice .tile{touch-action:pan-x}
+}
