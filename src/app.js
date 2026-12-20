@@ -1,4 +1,6 @@
-import {setupComboModes,comboStats,mountComboViews,tierChecklist} from "./combo-workspace.mjs?v=1.56.0";
+import {adaptiveRun,setupBudgets,classicMode} from "./adaptive-ui.mjs";
+import {compatible} from "./adaptive-search.mjs";
+import {setupComboModes,comboStats,mountComboViews,tierChecklist} from "./combo-workspace.mjs?v=1.57.0";
 import {checkSettledReplay} from "./settled-replay.mjs";
 import {createV6Search,screenV6Candidate,v6Budget} from "./v6-search.mjs?v=1";
 import {randomSource,mutateCandidate} from "./custom-split-search.mjs?v=7";
@@ -18,7 +20,7 @@ import {scanSplitDirectionsInParallel} from "./split-search-parallel.mjs?v=6";
 import {currentRunScore,reachedCurrentRunGoal,betterRunCandidate,selectDisplayedSearchResult} from "./research-score-display.mjs?v=1.19.4";
 import {buildNovelSplitCandidates} from "./split-research-round.mjs?v=1.18.6";
 import {researchContext,loadResearchHistory,rememberEvaluatedBoards,rememberBestCandidate,
- resetResearchHistory,exportResearchData,importResearchData} from "./research-memory.mjs?v=6";
+ resetResearchHistory,exportResearchData,importResearchData} from "./research-memory.mjs?v=7";
 import {comparePreparedBoard} from "./combo-qol.mjs?v=1.18.6";
 import {renderComboReport,decoratePreparedCell} from "./combo-qol-ui.mjs?v=1.18.8";
 import {searchCombos} from "./merge-search.mjs?v=1.9.9";
@@ -506,10 +508,10 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   const foundInfo=foundId?FOUND_CONFIGURATIONS.find(config=>config.id===foundId):null;
   if(foundId&&!foundInfo)throw Error("Unknown found configuration");
   const optimizerMode=foundInfo?foundInfo.id:getModeInfo($("optimizerMode").value).id;
-  const optimizerModeLabel=foundInfo?"Found configuration · "+foundInfo.name:
+  let optimizerModeLabel=foundInfo?"Found configuration · "+foundInfo.name:
    modeDisplayLabel(getModeInfo(optimizerMode));
   const custom=!foundInfo&&$("baseTier").value==="custom";
-  if(savedOnly&&(!["optimizer1","optimizer2","optimizer3","optimizer4","optimizer5"].includes(optimizerMode)||custom))
+  if(savedOnly&&(custom||classicMode&&optimizerMode==="simple"))
    throw Error("Select Fast, Mid, Slow, Max, or Custom to view its saved research best.");
   // Optional score stopping applies only to Custom. Configurations per
   // unique split is now the single search-size control.
@@ -542,6 +544,20 @@ async function showSolver(signal,foundId=null,savedOnly=false){
    relocationTime:Math.max(.1,Number($("relocationTime").value)||.6)};
   if(!foundInfo&&v6Settings.mergeTime>=v6Settings.timeout)
    throw Error("Manual merge time must be shorter than the combo timeout.");
+  const adaptive=!classicMode&&!custom&&!foundInfo;
+  let solution,previousRecord,adaptiveNote;
+  const dualSplit=!custom&&!foundInfo&&!adaptive&&["optimizer1","optimizer2","optimizer3","optimizer4","optimizer5"].includes(optimizerMode);
+  let evaluatedCount=0,persistWinner;
+  if(adaptive){
+   const layout=arrangements[0],controller=activeSearch;
+   optimizerModeLabel="Adaptive · "+$("adaptiveBudget").selectedOptions[0].textContent;
+   const output=await adaptiveRun({...v6Settings,slots:layout.slots,layoutName:layout.name,
+    protectHighest:protectTier64,selectedBase},savedOnly,controller,score=>{
+     if(score!=null){controller.hasResult=true;setComboScoreBubble(true,score);updateCancelControls("running");}
+   });
+   if(controller!==activeSearch||signal.aborted&&!controller.keepBestRequested)throw new DOMException("Cancelled","AbortError");
+   solution=output.solution;previousRecord=output.previous;adaptiveNote=output.note;
+  }else{
   const shortlist=new Map();
   const boardKeys=new Set();
   function collectFinalist(candidate){
@@ -558,7 +574,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   }
   if(!custom&&optimizerMode==="optimizer5"&&(!Number.isSafeInteger(perSplit)||perSplit<1||perSplit>1000))
    throw Error("Choose 1–1,000 configurations per unique split.");
-  const dualSplit=!custom&&!foundInfo&&["optimizer1","optimizer2","optimizer3","optimizer4","optimizer5"].includes(optimizerMode);
+
   const researchState={checkedBefore:0,persistent:true,contexts:new Map(),best:null};
   const baseSplitMode=optimizerMode==="optimizer5"?customSettings.splitMode:optimizerMode;
   const searchBudget=optimizerMode==="optimizer5"?perSplit:50;
@@ -604,15 +620,15 @@ async function showSolver(signal,foundId=null,savedOnly=false){
    "There is no saved best yet for these game settings. Run a split optimizer first.":
    foundInfo?"This Found Configuration requires 100 contiguous slots, T64, Wind limit T58, and chain limit 25.":
    "No new configurations could be generated for these game settings.");
-  let solution=researchState.best;
+  solution=researchState.best;
   // Keep this run's strongest completed candidate separate from the saved
   // all-time winner. Stop & Continue must use the former, even if it scores less.
   let currentRunSolution=null;
   let showCurrentRun=false;
   let overallWinner=solution;
   let winningIsFromCache=Boolean(solution);
-  let evaluatedCount=0,runBest=null;
-  const previousRecord=researchState.best;
+  let runBest=null;
+  previousRecord=researchState.best;
   const statsUpdate=()=>{
    if(!dualSplit)return;
    const initial=previousRecord?.search?.score??null;
@@ -695,7 +711,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     }
     updateLiveScore();
   };
-  const persistWinner=async candidate=>{
+  persistWinner=async candidate=>{
     if(!candidate?.researchContext||!candidate.search?.moves)return;
     const verified=validateComboReplay(candidate.board,candidate.search.moves,
      cap,chain,candidate.slots,maxTier);
@@ -944,6 +960,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
        evaluatedCount===0?" · No new boards; showing saved best":"")+
       (researchState.persistent?" · Saved in this browser.":" · Session-only memory.");
   }
+  }
   const result=solution.search;
   const recommendedSlots=solution.slots??slots;
   const verified=validateComboReplay(solution.board,result.moves,cap,chain,recommendedSlots,maxTier);
@@ -975,7 +992,8 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   $("solverNote").textContent=(custom?"Custom board · V6 full-sequence refinement. ":
    solution.testedCandidates===0?"Loaded previously verified best configuration. ":
    "Best of "+solution.testedCandidates+" new preparations (base Tier "+solution.base+", "+solution.shape+"). ")+result.remaining+" occupied sushi remain. Heat model: "+mode+". Scores remain estimates, not a guaranteed maximum.";
-  if(activeSearch?.keepBestRequested&&dualSplit)
+  if(adaptive)$("solverNote").textContent=adaptiveNote+" ";
+  else if(activeSearch?.keepBestRequested&&dualSplit)
    $("solverNote").textContent="Stopped early. This is the best completed configuration from the current run, not necessarily the historical best. "+$("solverNote").textContent;
   else if(dualSplit&&savedOnly)
    $("solverNote").textContent="Viewing the historical saved best configuration. "+$("solverNote").textContent;
@@ -1142,7 +1160,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   root.append(tierChecklist(solution.board,recommendedSlots,imported.tiles));
   make(solution.board,true,sections);
   $("cmReport").replaceChildren();
-  renderComboReport($("cmReport"),{solution,previousBest:dualSplit?previousRecord:null});
+  renderComboReport($("cmReport"),{solution,previousBest:previousRecord??null});
   root=panels[2];
   let views;
   const layout=document.createElement("div");layout.className="merge-layout";
@@ -1710,6 +1728,10 @@ function verifyImportedResearchBest(context,candidate){
    !Number.isSafeInteger(candidate.search?.score))return false;
   const verified=validateComboReplay(candidate.board,candidate.search.moves,
    cap,chain,slots,maxTier);
+  if(version==="combo-search-adaptive1"){
+   const [movementMittens,timeout,mergeTime,relocationTime]=execution;
+   return compatible(candidate,{slots,maxTier,cap,chain,selectedBase:base,protectHighest:protectedTop,movementMittens,timeout,mergeTime,relocationTime});
+  }
   if(version==="combo-search-v6"){
    if(!Array.isArray(execution)||execution.length!==4)return false;
    const [movement,timeout,mergeTime,relocationTime]=execution;
@@ -1778,6 +1800,7 @@ async function executeConfiguredSearch(foundId=null,savedOnly=false){
   const controller=new AbortController();
   activeSearch=controller;
   $("cmModes").inert=true;
+  $("adaptiveControls").inert=$("cmAdvanced").inert=true;
   controller.keepBestRequested=false;controller.hasResult=false;
   const runButton=$("runSolver"),foundButton=$("runFoundConfiguration");
   const button=foundId?foundButton:runButton;
@@ -1822,6 +1845,7 @@ async function executeConfiguredSearch(foundId=null,savedOnly=false){
     if(activeSearch===controller){
       activeSearch=null;
       $("cmModes").inert=false;
+      $("adaptiveControls").inert=$("cmAdvanced").inert=false;
       $("optimizerProgress").classList.add("hidden");
       if($("solverResults").classList.contains("hidden")){
         $("cmError").textContent=$("solverNote").textContent;
@@ -1843,6 +1867,7 @@ $("runFoundConfiguration").addEventListener("click",()=>{
  if(foundId)executeConfiguredSearch(foundId);
 });
 
-setupComboModes(disposeReplay);
+setupBudgets();
+setupComboModes(disposeReplay,classicMode);
 // All startup controls and planners are now initialized.
 document.dispatchEvent(new Event("lab-ready"));

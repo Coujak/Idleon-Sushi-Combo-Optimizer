@@ -150,7 +150,7 @@ export async function importResearchData(data,validateBest){
   if(typeof context!=="string"||context.length>2500)return false;
   try{const parts=JSON.parse(context);
    return Array.isArray(parts)&&((parts.length===7&&parts[0]==="combo-search-v1")||
-    (parts.length===8&&parts[0]===RESEARCH_RULES_VERSION&&Array.isArray(parts[7])&&parts[7].length===4&&
+    (parts.length===8&&[RESEARCH_RULES_VERSION,"combo-search-adaptive1"].includes(parts[0])&&Array.isArray(parts[7])&&parts[7].length===4&&
      typeof parts[7][0]==="boolean"&&parts[7].slice(1).every(v=>Number.isFinite(v)&&v>0)))&&Array.isArray(parts[6])&&
     parts[6].length<=1000;
   }catch{return false;}

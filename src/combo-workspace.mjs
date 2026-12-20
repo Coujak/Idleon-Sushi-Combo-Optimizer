@@ -11,11 +11,11 @@ function button(label,run){
 }
 const show=(e,yes)=>e.classList.toggle("hidden",!yes);
 
-export function setupComboModes(reset){
+export function setupComboModes(reset,classic=false){
  const settings=$("cmSettings"),base=$("baseTier"),strategy=$("optimizerMode");
  const editor=$("customEditor"),archive=$("foundConfigurationsPanel");
  const prompts={
-  optimize:"Search for a high-scoring sequence using your unlocked plates and tiers.",
+  optimize:"Choose how long to search. Each run keeps your strongest verified result for these settings.",
   experiments:"Choose a saved experiment to replay or practice.",
   custom:"Arrange your sushi, then search for a merge sequence on that exact board."
  };
@@ -26,7 +26,7 @@ export function setupComboModes(reset){
   if(mode==="optimize"){lastBase=base.value;lastMode=strategy.value;}
   mode=next;
   const custom=mode==="custom",opt=mode==="optimize";
-  $("cmHint").textContent=prompts[next];
+  $("cmHint").textContent=classic&&opt?"Classic search for comparison.":prompts[next];
   for(const b of $("cmModes").children)b.setAttribute("aria-pressed",String(b.dataset.cm===next));
   show(archive,mode==="experiments");
   if(mode==="experiments")archive.after($("cmAdvanced"));
@@ -34,7 +34,9 @@ export function setupComboModes(reset){
   $("cmAdvanced").classList.toggle("cm-fold",mode==="experiments");
   show(settings,opt||custom);
   show($("cmResearch"),opt);
-  show(strategy.closest("label"),opt);
+  show(strategy.closest("label"),opt&&classic);
+  show($("adaptiveControls"),opt&&!classic);
+  show(document.querySelector("#cmResearch .mode-comparison"),classic);
   show(base.closest("label"),opt);
   strategy.value=opt?lastMode:"simple";
   strategy.dispatchEvent(new Event("change"));

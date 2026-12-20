@@ -5192,3 +5192,8 @@ details summary{cursor:pointer;font-size:12px;font-weight:700;color:#9eb7c9}
  #solver .merge-board .merge-next-marker{font-size:8px;padding:1px}
  #solver .cm-practice .tile{touch-action:pan-x}
 }
+
+#adaptiveControls,#adaptiveExtra{display:flex;gap:10px;flex:1 1 450px;flex-wrap:wrap;min-width:0}
+#adaptiveControls label{flex:1 1 150px;min-width:0}
+#adaptiveExtra{flex:1 1 280px}
+#solver #cmResearch{grid-template-columns:minmax(0,1fr)}
