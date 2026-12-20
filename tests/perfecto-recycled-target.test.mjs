@@ -120,13 +120,8 @@ test("Recycling cannot silently overwrite locked, split or protected cells",()=>
  assert.equal(recycledWindWorkspace(45,62,45),null);
 });
 
-test("Perfecto UI offers a true reusable Wind ladder and refill cycle navigation",()=>{
+test("Target choices retain cooking overrides in advanced settings",()=>{
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/perfecto-ui.mjs",import.meta.url),"utf8");
- for(const prefix of ["perfecto","perfectoMax"])
-  assert.equal(html.split('id="'+prefix+'ReplayCycle"').length-1,1);
- assert.ok(ui.includes("createPerfectoInPlaceReplay(saved,search,plan,target)"));
- assert.ok(ui.includes("state.replay.nextMilestone(state.step)"));
- assert.ok(!ui.includes("createPerfectoRecycledTargetReplay(saved,search,plan,target)"));
- assert.ok(ui.includes('replay.strategy==="recycled-wind"'));
+ const section=html.slice(html.indexOf('id="perfectoPlanner"'),html.indexOf('id="knowledgePlanner"'));
+ assert.ok(section.indexOf("Advanced tools")<section.indexOf('id="perfectoCookTier"'));
 });

@@ -50,26 +50,9 @@ test("direct cooking and unverified plans do not fabricate merge stages",()=>{
  assert.equal(perfectoRecipeIntegrity(null,12,62).valid,false);
 });
 
-test("two navigators, final-tier shortcut and optional T46 benchmark are wired",()=>{
+test("Preparation notes remain available without navigation",()=>{
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- const css=readFileSync(new URL("../styles.css",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/perfecto-ui.mjs",import.meta.url),"utf8");
- for(const prefix of ["perfecto","perfectoMax"]){
-  for(const suffix of ["RecipeNavigator","RecipeCount","RecipeStage",
-   "RecipeDescription","RecipeVisual","RecipePrev","RecipeNext","RecipeFinal","RecipeStart"]){
-   assert.equal(html.split('id="'+prefix+suffix+'"').length-1,1,
-    "expected one element "+prefix+suffix);
-  }
- }
- assert.ok(html.includes('id="perfectoShowBenchmark"'));
- assert.ok(html.includes('id="perfectoComparePosition"'));
- assert.ok(css.includes(".perfecto-board-comparison.is-benchmark-hidden"));
- assert.ok(css.includes(".perfecto-tile.perfecto-tile-matched"));
- assert.ok(ui.includes("perfectoFinalMergeIndex(state.stages)"));
- assert.ok(ui.includes('board.addEventListener("mouseover"'));
- assert.ok(ui.includes('board.addEventListener("click"'));
- assert.ok(ui.includes('benchmarkToggle.addEventListener("change"'));
- assert.ok(ui.includes("perfectoRecipeIntegrity("));
- assert.ok(ui.includes('text(prefix+"RecipeDescription",instructions)'));
- assert.ok(ui.includes('$(prefix+"RecipeVisual")'));
+ const section=html.slice(html.indexOf('id="perfectoPlanner"'),html.indexOf('id="knowledgePlanner"'));
+ assert.match(section,/<details><summary>Preparation notes[\s\S]*?id="perfectoPreparationSteps"/);
+ assert.doesNotMatch(section,/RecipeNavigator|ShowBenchmark/);
 });

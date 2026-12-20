@@ -138,28 +138,10 @@ test("Focused replay supports directly cookable final targets",()=>{
  assert.equal(replay.final[0],64);
 });
 
-test("Focused walkthrough controls emphasize final sushi instead of every target copy",()=>{
+test("Perfecto omits step controls and replay instructions",()=>{
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/perfecto-ui.mjs",import.meta.url),"utf8");
- const css=readFileSync(new URL("../styles.css",import.meta.url),"utf8");
- for(const prefix of ["perfecto","perfectoMax"]){
-  for(const name of ["ReplayStart","ReplayPrev","ReplayNext",
-   "ReplayFinal","ReplayFill","ReplayDone"]){
-   assert.equal(html.split('id="'+prefix+name+'"').length-1,1,prefix+name);
-  }
-  assert.ok(!html.includes('id="'+prefix+'ReplayNextCopy"'));
-  assert.ok(!html.includes('id="'+prefix+'ReplayConfirmSetup"'));
- }
- assert.ok(ui.includes("createPerfectoInPlaceReplay(saved,search,plan,target)"));
- assert.ok(ui.includes("replay.getFrame(step)"));
- assert.ok(ui.includes('perfecto-replay-missing'));
- assert.ok(ui.includes('for(const pos of replay.supportPositions)'));
- assert.ok(ui.includes('const actualFrame=step>=0?replay.getFrame(step):null'));
- assert.ok(ui.includes('const frame=cascadeFrame&&actualFrame'));
- assert.ok(!html.includes('id="perfectoReplayWorkspacePanel"'));
- assert.ok(html.includes('id="perfectoHeaderTarget"'));
- assert.ok(css.includes(".perfecto-replay-notice"));
- assert.ok(css.includes(".perfecto-header-target"));
+ const section=html.slice(html.indexOf('id="perfectoPlanner"'),html.indexOf('id="knowledgePlanner"'));
+ assert.doesNotMatch(section,/walkthrough|ReplayControls|ReplayWorkspace/i);
 });
 test("Directly cookable targets replay every unlocked position without relocating protected sushi",()=>{
  const slots=Array.from({length:120},(_,i)=>i<12?0:-1);

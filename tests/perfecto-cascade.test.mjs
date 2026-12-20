@@ -88,15 +88,9 @@ test("Cascade certification rejects unsupported geometry and Wind chain limits",
   [58,57,56,55,54],55),null);
 });
 
-test("Both Perfecto boards offer a jump to the real Wind activation",()=>{
+test("The static board has no Wind jump controls",()=>{
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/perfecto-ui.mjs",import.meta.url),"utf8");
- for(const prefix of ["perfecto","perfectoMax"])
-  assert.equal(html.split('id="'+prefix+'ReplayCascade"').length-1,1);
- assert.match(ui,/btn\("Cascade"\)\.addEventListener\("click"/);
- assert.ok(ui.includes("replay.windCascadeIndex"));
- assert.ok(ui.includes('const wind=search?.certificate?.supportingCascade'));
- assert.ok(ui.includes('createPerfectoInPlaceReplay(saved,search,plan,target)'));
+ assert.doesNotMatch(html,/id="perfecto(Max)?ReplayCascade"/);
 });
 
 

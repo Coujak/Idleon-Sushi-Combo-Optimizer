@@ -1,13 +1,11 @@
-import {shapes,routeReplay,splitForecast} from "./perfecto-strategy.mjs?v=1.54.0";
+import {shapes,splitForecast} from "./perfecto-strategy.mjs?v=1.54.0";
 // Perfecto Planner presentation. Only actionable target/protection controls remain.
 // The optimizer chooses its own final copy count and prepared arrangement.
 import {sushiTierIconPath} from "./sushi-reference.mjs?v=1.16.6";
 import {PLANNER_SUBTABS,PLANNER_TAB_KEY,readSubtab,rememberSubtab} from "./navigation-preferences.mjs?v=1.0.0";
 import {numberText} from "./lab-model.mjs?v=1.19.13";
 import {availablePerfectoTargets,getPerfectoPlanner,perfectoKnowledgeMilestones} from "./perfecto-planner.mjs?v=1.55.0";
-import {perfectoRecipeStages,perfectoFinalMergeIndex,perfectoRecipeIntegrity} from "./perfecto-recipe-guide.mjs?v=1.23.0";
-import {createPerfectoInPlaceReplay} from "./perfecto-in-place-replay.mjs?v=1.55.2";
-import {perfectoWindAnimationFrames} from "./perfecto-wind-animation.mjs?v=1.31.0";
+import {perfectoRecipeIntegrity} from "./perfecto-recipe-guide.mjs?v=1.23.0";
 
 const $=id=>document.getElementById(id);
 const node=(tag,css="",value)=>{
@@ -21,7 +19,7 @@ const percent=value=>{
  if(!Number.isFinite(value))return "—";
  if(value<=0)return "0%";
  const p=value*100;
- return (p>=.01?p.toFixed(2):Number(p.toPrecision(3)).toString())+"%";
+ return (p>=1?p.toFixed(2):Number(p.toPrecision(3)).toString())+"%";
 };
 const numAttempts=value=>Number.isFinite(value)&&value!==null?display(value):"—";
 function perfectoPreparationSteps(result){
@@ -30,7 +28,7 @@ function perfectoPreparationSteps(result){
  const steps=[];
  const offset=result.cook.guaranteed;
  if(!result.profile.unlocked)return ["Unlock Pepper before using this plan."];
- if(search.frames)return [search.frames.length>1?"Start from the imported board. Follow the numbered actions and wait for each Wind cascade before dragging again.":"This route found no extra copies. Keep the current board or compare Maximum.",
+ if(search.frames)return [search.frames.length>1?"Start from the imported board. Wait for each Wind cascade before dragging again.":"This route found no extra copies. Keep the current board or compare Maximum.",
  "Cooking uses a representative sequence of bonus rolls. Reimport if your results differ."];
  if(target<=offset)return ["The guaranteed cooking bonus skips this tier. Keep existing copies."];
  if(result.cook.extra>0)steps.push("This recipe assumes the guaranteed result. Set extra-tier rolls aside or reuse them in the next stage. Reimport if the layout changes.");
@@ -97,10 +95,6 @@ function perfectoPreparationSteps(result){
 }
 export function initializePerfectoUI(getSave){
  let plannerTab=readSubtab(PLANNER_TAB_KEY,PLANNER_SUBTABS,"combo"),tierChoice="auto";
- let accountPlan=null,benchmarkPlan=null,hoveredPosition=null,pinnedPosition=null;
- const benchmarkToggle=$("perfectoShowBenchmark");
- const comparisonStatus=$("perfectoComparePosition");
- const comparisonWrap=document.querySelector(".perfecto-board-comparison");
  const infoTrigger=$("perfectoMilestoneInfo");
  const infoBox=infoTrigger.closest(".perfecto-milestone-info");
  const closeMilestoneInfo=()=>{
@@ -152,7 +146,8 @@ export function initializePerfectoUI(getSave){
   second.onchange=split.oninput=updateSplit;updateSplit();
   const a=r.search,bonus=r.cook;
   const baseline=a.frames?a.hours:Math.max((a.purchased*2+Number(a.certificate?.mergesExact||0)*1.5)/3600,Math.max(0,(a.certificate?.estimatedFuel||0)-r.economy.currentFuel)/Math.max(1,r.economy.generationPerHour));
-  text("ppEffort",display(baseline)+" hr");
+  text("ppEffort",!r.plan.additionalCopies?"No additional copies planned.":
+   "Estimated preparation · "+(baseline<1?display(baseline*60)+" min":display(baseline)+" hr")+" for "+display(r.plan.additionalCopies)+(r.plan.additionalCopies===1?" more copy":" more copies"));
   text("ppEffortNote",display(a.purchased)+" baseline cooks · 2 s per cook, 1.5 s per merge, plus any fuel wait. Excludes optional filler and moves.");
   const basis=a.frames?(r.strategy==="quick"?"Quick checks up to 100 actions from your save.":"Balanced chose the imported route."):
    (r.strategy==="balanced"?"Balanced compares the imported route with staged recipes using prep time plus expected daily resets.":"Maximum favors the largest certified copy count.");
@@ -240,353 +235,6 @@ export function initializePerfectoUI(getSave){
   }
  }
 
- // The same position is highlighted in both *final* boards. Hover temporarily,
- // or click to pin the comparison until clicked again.
- function cellLabel(cell){
-  return !cell||cell.slot<0?"Locked":cell.preparedTier>=0?
-   "T"+(cell.preparedTier+1):"Empty";
- }
- function highlightComparison(){
-  const index=hoveredPosition??pinnedPosition;
-  for(const host of [$("perfectoBoard"),$("perfectoMaxBoard")]){
-   for(const tile of host.querySelectorAll(".perfecto-tile")){
-    tile.classList.toggle("perfecto-tile-matched",
-     index!==null&&Number(tile.dataset.position)===index);
-   }
-  }
-  if(index===null){
-   comparisonStatus.textContent=benchmarkToggle.checked?
-    "Hover or select a board cell to compare its position.":
-    "Hover a cell to inspect its position. Enable the benchmark to compare.";
-   return;
-  }
-  const shownTier=hostId=>{
-   const tile=$(hostId).querySelector('.perfecto-tile[data-position="'+index+'"]');
-   const value=Number(tile?.dataset.tier);
-   if(!tile)return null;
-   if(tile.classList.contains("locked"))return "Locked";
-   return value>0?"T"+value:"Empty";
-  };
-  const current=shownTier("perfectoBoard")??cellLabel(accountPlan?.board?.[index]);
-  const benchmark=shownTier("perfectoMaxBoard")??cellLabel(benchmarkPlan?.board?.[index]);
-  comparisonStatus.textContent="Position "+(index+1)+" · Account: "+current+
-   (benchmarkToggle.checked?" · T46: "+benchmark:"")+
-   (pinnedPosition===index?" · Selected":"");
- }
- function setComparisonVisibility(){
-  const visible=benchmarkToggle.checked;
-  comparisonWrap.classList.toggle("is-benchmark-hidden",!visible);
-  $("perfectoScenarioDifference").classList.toggle("hidden",!visible);
-  highlightComparison();
- }
- benchmarkToggle.addEventListener("change",setComparisonVisibility);
- for(const id of ["perfectoBoard","perfectoMaxBoard"]){
-  const board=$(id);
-  board.tabIndex=0;
-  board.setAttribute("aria-describedby","perfectoComparePosition");
-  const getPosition=event=>{
-   const tile=event.target.closest?.(".perfecto-tile");
-   return tile&&board.contains(tile)?Number(tile.dataset.position):null;
-  };
-  board.addEventListener("mouseover",event=>{
-   const position=getPosition(event);
-   if(position===null)return;
-   if(hoveredPosition!==position){hoveredPosition=position;highlightComparison();}
-  });
-  board.addEventListener("mouseleave",()=>{
-   hoveredPosition=null;highlightComparison();
-  });
-  board.addEventListener("click",event=>{
-   const position=getPosition(event);
-   if(position===null)return;
-   pinnedPosition=pinnedPosition===position?null:position;
-   highlightComparison();
-  });
-  board.addEventListener("keydown",event=>{
-   const jumps={ArrowLeft:-1,ArrowRight:1,ArrowUp:-15,ArrowDown:15};
-   if(Object.hasOwn(jumps,event.key)){
-    event.preventDefault();
-    const initial=hoveredPosition??pinnedPosition??0;
-    pinnedPosition=Math.max(0,Math.min(119,initial+jumps[event.key]));
-    hoveredPosition=null;highlightComparison();
-   }else if(event.key==="Escape"){
-    pinnedPosition=null;hoveredPosition=null;highlightComparison();
-   }
-  });
- }
- // Recipe stages are a compact, recursively repeated construction pattern.
- // A full individual-merge replay is not available from the proof certificate.
- function bindRecipeNavigator(prefix){
-  const section=$(prefix+"RecipeNavigator");
-  const state={stages:[],index:0,offset:0};
-  function show(){
-   if(!state.stages.length){section.classList.add("hidden");return;}
-   section.classList.remove("hidden");
-   const stage=state.stages[state.index];
-   text(prefix+"RecipeCount","Stage "+(state.index+1)+" of "+state.stages.length);
-   text(prefix+"RecipeStage","T"+stage.from+
-    (stage.direct?" · Direct cook":" → T"+stage.to));
-   const visual=$(prefix+"RecipeVisual");
-   const pieces=Array.from({length:stage.ingredients},()=>node("span",
-    "perfecto-recipe-ingredient","T"+stage.from));
-   visual.replaceChildren(...pieces,node("span","perfecto-recipe-arrow",
-    stage.direct?"Direct cook":"→"),
-    node("span","perfecto-recipe-product","T"+stage.to));
-   visual.classList.toggle("uses-wind",stage.wind);
-   const instructions=stage.direct?
-    "Select T"+(stage.from-state.offset)+" for T"+stage.from+". No merges are needed for this tier.":
-    stage.wind?
-    "Prepare three T"+stage.from+" sushi together. Merge left into middle: "+
-    "the merge makes T"+(stage.from+1)+" and Wind upgrades the right sushi. "+
-    "Then merge the right sushi into the middle to produce T"+stage.to+".":
-    "Prepare two T"+stage.from+" sushi. Merge right into left to produce T"+
-    stage.to+". Rebuild the ingredients as often as later stages require.";
-   text(prefix+"RecipeDescription",instructions);
-   $(prefix+"RecipePrev").disabled=state.index===0;
-   $(prefix+"RecipeNext").disabled=state.index===state.stages.length-1;
-   $(prefix+"RecipeFinal").disabled=
-    state.index>=perfectoFinalMergeIndex(state.stages);
-   $(prefix+"RecipeStart").disabled=state.index===0;
-  }
-  $(prefix+"RecipePrev").addEventListener("click",()=>{
-   state.index=Math.max(0,state.index-1);show();
-  });
-  $(prefix+"RecipeNext").addEventListener("click",()=>{
-   state.index=Math.min(state.stages.length-1,state.index+1);show();
-  });
-  $(prefix+"RecipeFinal").addEventListener("click",()=>{
-   state.index=perfectoFinalMergeIndex(state.stages);show();
-  });
-  $(prefix+"RecipeStart").addEventListener("click",()=>{
-   state.index=0;show();
-  });
-  return (search,target)=>{
-   const proof=search?.certificate;
-   state.offset=search?.offset??0;
-   const check=proof?perfectoRecipeIntegrity(proof,search.sourceTier,target):null;
-   state.stages=check&&!check.valid?[]:
-    perfectoRecipeStages(proof,search?.sourceTier,
-     search?.reason==="direct-cooking"?target:null);
-   state.index=0;show();
-   return check;
-  };
- }
- const accountRecipe=bindRecipeNavigator("perfecto");
- const maximumRecipe=bindRecipeNavigator("perfectoMax");
- // This replay uses the exact contiguous supporting staircase AND the
- // adjacent target position on the recommended board. Never erase any other
- // target sushi, and never display an extra fictitious unlocked workspace.
- function bindBoardReplay(prefix,boardId){
-  const state={replay:null,plan:null,result:null,target:null,step:-1};
-  const btn=id=>$(prefix+"Replay"+id);
-  let cascadeTimer=null,cascadeToken=0,cascadeFrame=null;
-  const cancelCascade=()=>{
-   cascadeToken++;
-   if(cascadeTimer!==null)clearTimeout(cascadeTimer);
-   cascadeTimer=null;cascadeFrame=null;
-  };
-  // Cascades are one merge in the simulator. Animate the Wind upgrade
-  // snapshots automatically WITHOUT advancing the walkthrough step number.
-  function goToStep(next,{animate=false}={}){
-   cancelCascade();
-   const replay=state.replay;
-   if(!replay?.available)return;
-   state.step=Math.max(0,Math.min(replay.totalSteps,Number(next)||0));
-   if(animate&&state.step>0){
-    const current=replay.getFrame(state.step);
-    const previous=replay.getFrame(state.step-1);
-    const frames=perfectoWindAnimationFrames(previous.board,current.event);
-    if(frames.length){
-     const token=cascadeToken;
-     let cursor=0;
-     const play=()=>{
-      if(token!==cascadeToken)return;
-      if(cursor>=frames.length){
-       cascadeFrame=null;cascadeTimer=null;paint();return;
-      }
-      cascadeFrame=frames[cursor++];
-      paint();
-      cascadeTimer=setTimeout(play,cursor===1?160:135);
-     };
-     play();return;
-    }
-   }
-   paint();
-  }
-  function paint(){
-   const {replay,plan,result,target,step}=state;
-   if(!replay?.available||!plan)return;
-   const actualFrame=step>=0?replay.getFrame(step):null;
-   const frame=cascadeFrame&&actualFrame?
-    {...actualFrame,board:cascadeFrame.board}:actualFrame;
-   const event=actualFrame?.event??null;
-   if(step<0)renderBoard(result,plan,boardId);
-   else{
-    renderBoard(result,{...plan,board:plan.board.map((cell,i)=>{
-     if(cell.slot<0)return cell;
-     const tier=Number(frame.board[i]??0);
-     return {...cell,preparedTier:tier>0?tier-1:-1,
-      role:tier===target?"target":tier>target?"protected":
-       tier>0?"ingredient":"empty",newCopy:false};
-    })},boardId);
-    const host=$(boardId);
-    const mark=(pos,cls)=>{
-     if(!Number.isInteger(pos)||pos<0||pos>=120)return;
-     host.querySelector('.perfecto-tile[data-position="'+pos+'"]')
-      ?.classList.add(cls);
-    };
-    // The highlighted positions are precisely the red-line support sushi
-    // and the single T62 indicated by the arrow in the proposed layout.
-    for(const pos of replay.supportPositions)mark(pos,"perfecto-replay-workspace");
-    if(frame.board[replay.targetPosition]===0)
-     mark(replay.targetPosition,"perfecto-replay-missing");
-    if(event){
-     if(event.kind==="merge"||event.kind==="move"){
-      mark(event.src,"perfecto-replay-from");
-      mark(event.dst,"perfecto-replay-to");
-     }else if(Number.isInteger(event.at))mark(event.at,"perfecto-replay-to");
-     if(cascadeFrame){
-      mark(cascadeFrame.at,"perfecto-replay-wind-live");
-     }else for(const extra of event.events??[])
-      if(extra.kind==="wind")mark(extra.at,"perfecto-replay-wind");
-    }
-   }
-   const done=step===replay.totalSteps;
-   text(prefix+"ReplayStatus",cascadeFrame?
-    "Heat of the East Wind · Automatic cascade ("+
-    cascadeFrame.windIndex+"/"+cascadeFrame.windTotal+")":
-    step<0?"Final recommended board":
-    step===0&&replay.imported?"Imported board":step===0?"Construction area empty · Final T"+target+" missing":
-    replay.imported?(done?"Imported route complete":"Imported route · T"+target):done?"Final T"+target+" and supporting staircase completed":
-    step<replay.finalFillIndex?"Building the last T"+target:
-    "Rebuilding the supporting staircase");
-   if(step<0)text(prefix+"ReplayProgress",
-    display(replay.totalSteps)+" validated steps");
-   else{
-    const filled=Array.from(frame.board).filter((tier,i)=>
-     replay.slots[i]>=0&&tier>0).length;
-    text(prefix+"ReplayProgress",display(step)+" / "+display(replay.totalSteps)+
-     " · "+filled+" / "+replay.slots.filter(x=>x>=0).length+
-     " filled on recommended board");
-   }
-   let action=step<0&&replay.imported?"Start on your imported board.":step<0?
-    "Start with the supporting sushi and final T"+target+
-    " cleared, then construct them on the same board.":
-    frame.description??"";
-   if(event?.kind==="cook")action+=" · Select T"+(event.request??event.tier-result.cook.guaranteed)+" for T"+event.tier+
-    " at position "+(event.at+1)+".";
-   else if(event?.kind==="prepared")action+=" · Place previously prepared T"+
-    event.tier+" at position "+(event.at+1)+".";
-   else if(event?.kind==="move")action+=" · Move T"+event.tier+
-    " from position "+(event.src+1)+" to "+(event.dst+1)+".";
-   else if(event?.kind==="merge"){
-    action+=" · Merge position "+(event.src+1)+" into "+(event.dst+1)+".";
-    const effects=event.events?.filter(e=>e.kind==="wind")??[];
-    if(effects.length)action+=" Heat of the East Wind upgrades "+
-     effects.map(e=>"position "+(e.at+1)+" to T"+e.tier).join(", ")+".";
-   }
-   if(cascadeFrame){
-    action=cascadeFrame.phase==="merge"?
-     "Merge completed. Heat of the East Wind is activating automatically.":
-     "Heat of the East Wind automatically upgrades position "+
-     (cascadeFrame.at+1)+" to T"+cascadeFrame.tier+" ("+
-     cascadeFrame.windIndex+"/"+cascadeFrame.windTotal+
-     "). No additional Next click is required.";
-   }
-   text(prefix+"ReplayAction",done&&!cascadeFrame&&!replay.imported?
-    "Completed: the last T"+target+" is in position "+(replay.targetPosition+1)+
-    ", all supporting sushi are restored, and every other target stayed in place.":
-    action);
-   const nextStage=btn("Cycle");
-   nextStage.classList.remove("hidden");
-   nextStage.disabled=step<0||step>=replay.finalFillIndex||!!cascadeFrame;
-   btn("Start").disabled=step===0&&!cascadeFrame;
-   btn("Prev").disabled=step<=0;
-   btn("Next").disabled=step<0||done||!!cascadeFrame;
-   btn("Final").disabled=step<0||step>=replay.lastMergesIndex||!!cascadeFrame;
-   btn("Cascade").disabled=step<0||replay.windCascadeIndex===null||
-    step>=replay.windCascadeIndex||!!cascadeFrame;
-   btn("Fill").disabled=step<0||done||!!cascadeFrame;
-   btn("Done").disabled=step<0;
-   highlightComparison();
-  }
-  btn("Start").addEventListener("click",()=>goToStep(0));
-  btn("Prev").addEventListener("click",()=>goToStep(state.step-1));
-  btn("Next").addEventListener("click",()=>goToStep(state.step+1,{animate:true}));
-  btn("Cycle").addEventListener("click",()=>{
-   if(!state.replay?.available)return;
-   goToStep(state.replay.nextMilestone(state.step),{animate:true});
-  });
-  btn("Final").addEventListener("click",()=>{
-   goToStep(state.replay?.lastMergesIndex??0,{animate:true});
-  });
-  btn("Cascade").addEventListener("click",()=>{
-   const at=state.replay?.windCascadeIndex;
-   if(at===null||at===undefined)return;
-   goToStep(Math.max(0,at-1));
-  });
-  btn("Fill").addEventListener("click",()=>{
-   goToStep(state.replay?.totalSteps??0);
-  });
-  btn("Done").addEventListener("click",()=>{
-   cancelCascade();state.step=-1;paint();
-  });
-  return (saved,result,plan,search,target)=>{
-   cancelCascade();
-   state.result=result;state.plan=plan;state.target=target;state.step=-1;
-   state.replay=search.frames?routeReplay(search,target):createPerfectoInPlaceReplay(saved,search,plan,target);
-   const replay=state.replay,ready=replay.available;
-   const cookLimit=ready?replay.maxCookTier-result.cook.guaranteed:
-    (search?.cookedSourceTier??search?.sourceTier??null);
-   btn("Cycle").textContent="Next tier milestone";
-   btn("Fill").textContent="Finish board";
-   text(prefix+"ReplayStatus",ready?
-    "In-place final T"+target+" · "+(replay.partial?
-     "Prepared T"+replay.sourceTier+" checkpoint":"Using ingredients from T"+replay.sourceTier):
-    "Replay unavailable");
-   text(prefix+"ReplayProgress",ready?display(replay.totalSteps)+" steps":"—");
-   text(prefix+"ReplayAction",ready?
-    "Clear the "+replay.supportPositions.length+" supporting sushi and the adjacent "+
-    "T"+target+", then follow verified moves in those exact board positions.":
-    "This construction cannot be validated for T"+cookLimit+": "+replay.reason);
-   if(search.frames){
-    text(prefix+"ReplayStatus",ready?"Imported board · "+replay.totalSteps+" actions":"Imported board");
-    text(prefix+"ReplayAction",ready?"Start from your saved Sushi layout.":"No further actions recommended by this route.");
-    text(prefix+"ReplayLimit","Modeled cooking rolls. Reimport after any deviation.");
-    for(const id of ["Start","Prev","Next","Cycle","Final","Cascade","Fill","Done"])btn(id).disabled=!ready||id!=="Start";
-    return replay;
-   }
-   const wind=search?.certificate?.supportingCascade;
-   text(prefix+"ReplayLimit",ready?
-    "IN-PLACE WALKTHROUGH · Highest directly cookable T"+cookLimit+
-    (replay.partial?" · Starts from pre-prepared T"+replay.sourceTier+
-     " ingredients; earlier cooking and merging must be completed separately.":
-     " · Select T"+(replay.sourceTier-result.cook.guaranteed)+" for T"+replay.sourceTier+".")+" Positions "+
-    (replay.workspacePositions[0]+1)+"–"+
-    (replay.workspacePositions.at(-1)+1)+" ("+
-    replay.requiredSlots+" cells) are used. All other T"+target+
-    " copies remain unchanged. "+
-    (replay.strategy==="recycled-wind"?
-     "RECYCLING VERIFIED · Repeatedly select T"+(replay.sourceTier-result.cook.guaranteed)+
-     ", merge and reuse the Wind staircase until T"+target+
-     " is constructed. The final staircase is then restored. "+
-     display(replay.totalCooks)+" legal cooks, "+
-     display(replay.totalMerges)+" merges, "+
-     display(replay.totalMoves)+" moves. ":
-     replay.recyclingNeeds!==null&&replay.recyclingNeeds>replay.requiredSlots?
-     "The larger recycled demonstration needs "+
-     replay.recyclingNeeds+" slots; the certified compact method is used instead. ":"")+
-    (wind?"A longer Wind cascade rebuilds the supporting staircase near the end. ":"")+
-    "This begins from a prepared near-final board, not your imported save. "+
-    "No Salt Shakers are assumed.":
-    "No unverified or oversized workspace will be displayed.");
-   for(const id of ["Start","Prev","Next","Cycle","Final","Cascade","Fill","Done"])
-    btn(id).disabled=!ready||id!=="Start";
-   return replay;
-  };
- }
- const accountBoardReplay=bindBoardReplay("perfecto","perfectoBoard");
- const maximumBoardReplay=bindBoardReplay("perfectoMax","perfectoMaxBoard");
  function renderBonuses(result){
   const host=$("perfectoBonusCards");host.replaceChildren();
   for(const k of result.bonus.rows){
@@ -658,6 +306,11 @@ export function initializePerfectoUI(getSave){
  }
  function render(){
   if(plannerTab!=="perfecto")return;
+  text("ppModeHint",{
+   quick:"Quick looks for extra copies in up to 100 cooking and merging actions on your imported board.",
+   balanced:"Balanced weighs preparation time against the wait for more Pepper Shakers.",
+   maximum:"Maximum aims for the most target copies, even if preparation takes much longer. Lower tiers may be replaced."
+  }[mode.value]);
   const saved=getSave();
   const available=availablePerfectoTargets(saved);
   const auto=targetSelect.querySelector('option[value="auto"]');
@@ -683,7 +336,7 @@ export function initializePerfectoUI(getSave){
   cookTierInput?.setAttribute("aria-invalid",String(invalidCookTier));
   text("perfectoCookTierHint",invalidCookTier?
    "Choose a whole-number tier from T1 to T46. The JSON estimate is used until corrected.":
-   validCookTier?"Using confirmed T"+cookTier+" as the account's highest cooking tier; the walkthrough will respect it.":
+   validCookTier?"Using confirmed T"+cookTier+" as the account's highest cooking tier.":
    "Optional: correct the estimated direct-cooking limit. Leave empty to use JSON.");
   const result=getPerfectoPlanner(saved,{tier:tierChoice,cookTier,strategy:mode.value,gridMultiplier:Number(grid.value)});
   text("perfectoHeaderTarget",result.target?"CURRENT TARGET · T"+result.target:
@@ -693,12 +346,6 @@ export function initializePerfectoUI(getSave){
   $("perfectoCalculator").classList.toggle("hidden",!ready);
   $("perfectoNoData").classList.toggle("hidden",ready);
   if(!ready){
-   accountPlan=null;benchmarkPlan=null;hoveredPosition=null;pinnedPosition=null;
-   highlightComparison();
-   $("perfectoRecipeNavigator").classList.add("hidden");
-   $("perfectoReplayControls").classList.add("hidden");
-   $("perfectoMaxReplayControls").classList.add("hidden");
-   $("perfectoMaxRecipeNavigator").classList.add("hidden");
    text("perfectoNoData",result.reason==="complete"?
     "All discovered sushi are Perfecto. Import an updated save after discovering more.":
     "Import your game save JSON on Overview to plan your Perfecto board.");
@@ -706,18 +353,9 @@ export function initializePerfectoUI(getSave){
   }
   advice(result);
   renderKnowledgeTheory(result);
-  $("perfectoReplayControls").classList.remove("hidden");
-  $("perfectoMaxReplayControls").classList.remove("hidden");
-  const p=result.plan;
   const account=result.comparisons.account;
-  const maximum=result.comparisons.maximum;
-  accountPlan=p;benchmarkPlan=maximum.plan;
-  hoveredPosition=null;pinnedPosition=null;
-  const accountCheck=accountRecipe(account.search,result.target);
-  maximumRecipe(maximum.search,result.target);
-  text("perfectoAccountScenario",p.copies+" target copies · "+percent(account.chance)+" per Pepper");
-  text("perfectoMaximumScenario",(maximum.plan?.copies??0)+
-   " target copies · "+percent(maximum.chance)+" per Pepper");
+  const p=result.plan;
+  const accountCheck=account.search.certificate?perfectoRecipeIntegrity(account.search.certificate,account.search.sourceTier,result.target):null;
   function scenarioFuel(comparison){
    const econ=comparison.economy;
    const source=comparison.search?.sourceTier;
@@ -729,54 +367,17 @@ export function initializePerfectoUI(getSave){
      " · Optional filler: "+display(optionalFuel)+" Fuel":"");
   }
   text("perfectoAccountFuel",scenarioFuel(account));
-  text("perfectoMaximumFuel",scenarioFuel(maximum));
-  text("perfectoScenarioDifference",
-   "Benchmark difference: "+result.comparisons.copyDifference+
-   " target copies · "+result.comparisons.percentagePointGain.toFixed(4)+
-   " percentage points per Pepper. The benchmark assumes T46 direct cooking and is not your current account.");
-  text("perfectoAccountBoardTag",
-   cookTier!==null?"Confirmed T"+cookTier+" cooking tier":"Estimated from imported JSON");
-  text("perfectoMaximumBoardTag","T46 directly cookable · hypothetical");
-  const maxP=maximum.plan;
-  text("perfectoMaximumSummary",maxP?
-   maxP.copies+" target copies · "+maxP.protected+" protected higher-tier sushi · "+
-   maxP.unlocked+" unlocked slots":"No constructible benchmark board");
-  const maximumGuide=$("perfectoMaxPreparationSteps");
-  maximumGuide.replaceChildren(...(maxP?
-   perfectoPreparationSteps({...result,plan:maxP,search:maximum.search}):
-   ["No benchmark preparation available."]).map(step=>node("li","",step)));
-  renderBoard(result,maxP,"perfectoMaxBoard");
-  maximumBoardReplay(saved,result,maxP,maximum.search,result.target);
   summary.replaceChildren(sushiIcon(result.target,"perfecto-target-icon"),
    node("span","","T"+result.target+" · "+result.current.name+
     (result.current.perfecto?" · Perfecto":" · Not Perfecto")));
   text("perfectoSingleChance",percent(result.singleChance));
   text("perfectoCurrentChance",percent(result.currentChance));
-  text("perfectoCurrentOddsRatio",result.currentChance>0?
-   "1 in "+display(1/result.currentChance):"No target copies yet");
   text("perfectoPlanChance",percent(result.planChance));
-  text("perfectoPlanOddsRatio",result.planChance>0?
-   "1 in "+display(1/result.planChance):"No target copies yet");
-  text("perfectoCurrentCopies",p.currentCopies+" on board");
-  text("perfectoPlanCopies",p.copies+" copies");
+  text("perfectoCurrentCopies",display(p.currentCopies));
+  text("perfectoPlanCopies",display(p.copies));
+  text("ppCurrentAttempts",numAttempts(result.improvement.currentAttempts));
   text("perfectoExpectedActivations",numAttempts(result.expectedActivations));
-  const delta=result.improvement;
-  text("perfectoImprovement",delta.fromZero?"From no chance to "+percent(result.planChance):
-   !delta.improvement?"Already at recommended target-copy odds":
-   (delta.ratio??1).toLocaleString("en-US",{maximumFractionDigits:2})+
-   "× chance per Pepper use");
-  text("perfectoImprovementDetail",delta.fromZero?
-   "You currently have no T"+result.target+" sushi on the board. "+
-   "Preparing "+p.copies+" copies makes a Pepper attempt possible.":
-   !delta.improvement?
-   "The recommended board does not improve your per-activation Perfecto odds. "+
-   "It may still be useful for arranging your sushi.":
-   "Current "+percent(result.currentChance)+" → optimized "+
-   percent(result.planChance)+" (+"+
-   delta.percentagePointGain.toLocaleString("en-US",{maximumFractionDigits:4})+
-   " percentage points). Estimated attempts until success: "+
-   numAttempts(delta.currentAttempts)+" → "+
-   numAttempts(delta.optimizedAttempts)+".");
+
   text("perfectoCopyCount",p.copies+" target copies found");
   const proof=result.search?.certificate;
   const bonusSlots=p.board.filter(cell=>cell.slot>=1&&cell.slot<=3);
@@ -790,16 +391,13 @@ export function initializePerfectoUI(getSave){
    p.protected+" protected higher-tier sushi · "+p.unlocked+" unlocked slots"+
    (bonusSlots.length?" · Special plates: "+bonusProtected+
     " protected high-tier, "+bonusTargets+" target sushi":""));
-  text("perfectoProtectedCount",p.protected+" higher-tier sushi preserved");
   const list=$("perfectoPreparationSteps");
   list.replaceChildren(...perfectoPreparationSteps(result).map(step=>node("li","",step)));
   text("perfectoModelNote",result.search.frames?"Imported board simulation. Actual tier rolls can vary.":proof?
    accountCheck&&!accountCheck.valid?
    "Recipe counts did not pass internal consistency checks. Do not rely on this preparation estimate.":
    "Recursive "+(proof.windStages?.length?"Wind-assisted":"merge-only")+
-   " construction recipe. The walkthrough demonstrates the last target copy using a "+
-   "prepared staging board; it does not replay preparation from your imported save. "+
-   "This is not a proven global optimum.":
+   " preparation estimate. Actual results can vary.":
    result.search?.reason==="direct-cooking"?
    "Direct cooking layout. The slot arrangement can be changed as needed.":
    "Heuristic recipe from "+p.searchAttempts+" evaluated search variants, with "+
@@ -822,21 +420,7 @@ export function initializePerfectoUI(getSave){
   tip.className="perfecto-recommendation perfecto-status-"+result.recommendation.state;
   text("perfectoActionTitle",result.recommendation.title);
   text("perfectoActionText",result.recommendation.text);
-  const currentCopies=result.plan?.currentCopies??0;
-  const targetCopies=result.plan?.copies??0;
-  const state=result.recommendation.state;
-  text("perfectoActionProgress",
-    state==="completed"?"Perfecto achieved":
-    "BOARD PROGRESS · "+display(currentCopies)+" / "+display(targetCopies)+" target copies");
-  text("perfectoActionNext",
-    state==="ready"?"NEXT: ACTIVATE PEPPER":
-    state==="empty"?"NEXT: COLLECT PEPPER":
-    state==="completed"?"NEXT: CHOOSE ANOTHER TARGET":
-    state==="blocked"?"NEXT: REVIEW AVAILABLE SLOTS":
-    "NEXT: BUILD THE OPTIMIZED BOARD");
   renderBoard(result,p,"perfectoBoard");
-  accountBoardReplay(saved,result,p,account.search,result.target);
-  setComparisonVisibility();
  }
  setPlannerTab(plannerTab);
  return {refresh:render,activateTab:setPlannerTab};

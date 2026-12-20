@@ -99,19 +99,10 @@ test("A shifted or protected staircase must not be silently cleared",()=>{
  assert.equal(createPerfectoInPlaceReplay(save,broken,plan,62).available,false);
 });
 
-test("The walkthrough uses the main board, not a second fictional workspace",()=>{
+test("The recommendation uses exactly one board",()=>{
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/perfecto-ui.mjs",import.meta.url),"utf8");
- for(const prefix of ["perfecto","perfectoMax"]){
-  assert.equal(html.split('id="'+prefix+'ReplayWorkspacePanel"').length-1,0);
-  assert.equal(html.split('id="'+prefix+'ReplayCycle"').length-1,1);
- }
- assert.ok(ui.includes("createPerfectoInPlaceReplay(saved,search,plan,target)"));
- assert.ok(ui.includes('renderBoard(result,{...plan,board:plan.board.map'));
- assert.ok(ui.includes('for(const pos of replay.supportPositions)'));
- assert.ok(ui.includes('state.replay.nextMilestone(state.step)'));
- assert.ok(ui.includes('btn("Fill").textContent="Finish board"'));
- assert.ok(!ui.includes("renderWorkspace(replay,frame,event)"));
+ const section=html.slice(html.indexOf('id="perfectoPlanner"'),html.indexOf('id="knowledgePlanner"'));
+ assert.equal((section.match(/class="perfecto-board"/g)||[]).length,1);
 });
 
 test("The configured highest cookable tier is honored through every replay cook",()=>{

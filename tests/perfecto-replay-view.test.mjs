@@ -80,18 +80,8 @@ test("Do not remove a target that was already on the player's imported board",()
  assert.equal(perfectoReplayPreview(noNew,62,replay,0).available,false);
 });
 
-test("Both board comparisons replay directly in recommended cells without an extra grid",()=>{
- const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+test("Board positions retain imported and recommended tier information",()=>{
  const ui=readFileSync(new URL("../src/perfecto-ui.mjs",import.meta.url),"utf8");
- const css=readFileSync(new URL("../styles.css",import.meta.url),"utf8");
- for(const prefix of ["perfecto","perfectoMax"]){
-  for(const name of ["ReplayWorkspacePanel","ReplayWorkspace","ReplayWorkspaceProgress"]){
-   assert.equal(html.split('id="'+prefix+name+'"').length-1,0,prefix+name);
-  }
- }
- assert.ok(ui.includes("createPerfectoInPlaceReplay(saved,search,plan,target)"));
- assert.ok(ui.includes("renderBoard(result,{...plan,board:plan.board.map"));
- assert.ok(ui.includes("for(const pos of replay.supportPositions)"));
- assert.match(css,/\.perfecto-tile\.perfecto-replay-workspace/);
- assert.match(html,/supporting staircase and its adjacent target are the construction workspace/);
+ assert.match(ui,/before\+" → "\+after/);
+ assert.match(ui,/cell.newCopy/);
 });

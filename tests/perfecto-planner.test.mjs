@@ -161,7 +161,7 @@ test("Only automatic target choice remains in Perfecto",()=>{
  const css=readFileSync(new URL("../styles.css",import.meta.url),"utf8");
  const required=["perfectoPlanner","perfectoTarget",
    "perfectoBoard","perfectoSingleChance","perfectoCurrentChance","perfectoPlanChance",
-   "perfectoPlanOddsRatio","perfectoExpectedActivations","perfectoConfidence50",
+   "ppCurrentAttempts","perfectoExpectedActivations","perfectoConfidence50",
    "perfectoConfidence90","perfectoConfidence99","perfectoActionTitle",
    "perfectoStoredChance","perfectoBonusCards"];
  for(const id of required)assert.ok(html.includes('id="'+id+'"'),id);
@@ -182,7 +182,7 @@ test("Only automatic target choice remains in Perfecto",()=>{
  assert.ok(lab.includes("perfectoUI.refresh()"));
  assert.ok(css.includes(".perfecto-tile.perfecto-target"));
  assert.ok(ui.includes('text("perfectoPlanChance",percent(result.planChance))'));
- assert.ok(ui.includes('text("perfectoPlanOddsRatio",result.planChance>0?'));
+ assert.ok(ui.includes('text("ppCurrentAttempts",numAttempts('));
 });
 test("Target dropdown excludes completed and undiscovered sushi",()=>{
  const save=exampleSave();
@@ -451,8 +451,8 @@ test("Public HTML removes technical source names, Salt controls, and protection 
    "perfectoSaltUses","perfectoSaltEstimate","perfectoSaltAdvice"]){
   assert.ok(!html.includes(str),"old public-facing content: "+str);
  }
- assert.ok(html.includes("Current Board Chances"));
- assert.ok(html.includes("What should I do with my Pepper Shakers?"));
+ assert.ok(html.includes("Your Perfecto chances"));
+ assert.ok(html.includes("Your recommended Pepper Shaker action"));
  assert.ok(ui.includes('text("perfectoActionTitle"'));
  assert.ok(!ui.includes("protect.checked"));
  const css=readFileSync(new URL("../styles.css",import.meta.url),"utf8");
@@ -510,11 +510,11 @@ test("Perfecto plan exposes improvement and known-source shaker charge estimate"
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
  const ui=readFileSync(new URL("../src/perfecto-ui.mjs",import.meta.url),"utf8");
  for(const id of [
-  "perfectoCurrentOddsRatio","perfectoImprovement","perfectoImprovementDetail",
+  "perfectoCurrentCopies","perfectoPlanCopies","ppCurrentAttempts",
   "perfectoPreparationSteps","perfectoKnownFreeChance","perfectoExpectedSpentUpper"
  ])assert.ok(html.includes('id="'+id+'"'),"Expected Perfecto UI "+id);
  assert.ok(ui.includes("perfectoPreparationSteps(result)"));
- assert.ok(ui.includes('text("perfectoImprovement",'));
+ assert.ok(ui.includes('text("perfectoPlanCopies",'));
  assert.ok(ui.includes('text("perfectoKnownFreeChance",'));
 });
 
@@ -533,18 +533,12 @@ test("Confirmed cooking tier can correct JSON estimate up or down",()=>{
  assert.equal(higher.comparisons.maximum.economy.maxDirectTier,46);
 });
 
-test("Perfecto UI renders both boards, scenario comparison and Wind-specific guidance",()=>{
+test("Perfecto compares imported and recommended chances without a benchmark",()=>{
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ const section=html.slice(html.indexOf('id="perfectoPlanner"'),html.indexOf('id="knowledgePlanner"'));
  const ui=readFileSync(new URL("../src/perfecto-ui.mjs",import.meta.url),"utf8");
- for(const id of ["perfectoCookTier","perfectoAccountScenario","perfectoAccountFuel",
-  "perfectoMaximumScenario","perfectoMaximumFuel","perfectoScenarioDifference",
-  "perfectoMaxBoard","perfectoMaximumSummary","perfectoMaxPreparationSteps"]){
-  assert.ok(html.includes('id="'+id+'"'),id);
-  assert.ok(ui.includes('"'+id+'"'),"unwired UI ID: "+id);
- }
- assert.ok(ui.includes("getPerfectoPlanner(saved,{tier:tierChoice,cookTier,strategy:mode.value"));
- assert.match(ui,/proof\.windStages\?\.length/);
- assert.match(ui,/renderBoard\(result,maxP,"perfectoMaxBoard"\)/);
+ assert.doesNotMatch(section,/perfectoMaxBoard|perfectoShowBenchmark|T46 benchmark/);
+ for(const id of ["perfectoCurrentCopies","perfectoPlanCopies","perfectoCurrentChance","perfectoPlanChance","ppCurrentAttempts","perfectoExpectedActivations"])assert.ok(section.includes(id)&&ui.includes(id));
 });
 
 test("T46 benchmark uses the verified Wind staircase, not only T46 filler",()=>{
@@ -575,21 +569,13 @@ test("T46 benchmark uses the verified Wind staircase, not only T46 filler",()=>{
   cell.slot<0||cell.role==="protected"||cell.preparedTier===45));
 });
 
-test("Perfecto board comparison is side-by-side with responsive fallback",()=>{
+test("Advanced tools start collapsed below the board",()=>{
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- const css=readFileSync(new URL("../styles.css",import.meta.url),"utf8");
- const ui=readFileSync(new URL("../src/perfecto-ui.mjs",import.meta.url),"utf8");
- const wrapper=html.indexOf('class="perfecto-board-comparison"');
- const account=html.indexOf('id="perfectoBoard"',wrapper);
- const maximum=html.indexOf('id="perfectoMaxBoard"',wrapper);
- assert.ok(wrapper>=0&&account>wrapper&&maximum>account,
-  "the two boards must be rendered inside the same comparison container");
- assert.match(css,/\.perfecto-board-comparison\s*\{\s*display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
- assert.match(css,/@media\(max-width:1120px\)/);
- assert.ok(ui.includes('proof.supportingMode==="direct-source"'),
-  "UI guide must explain directly cooked T46 leftovers");
- assert.ok(ui.includes("display(econ?.targetFuel)")&&ui.includes("Optional filler: ")&&ui.includes("display(optionalFuel)"),
-  "UI must separate required recipe Fuel from optional fillers");
+ const section=html.slice(html.indexOf('id="perfectoPlanner"'),html.indexOf('id="knowledgePlanner"'));
+ const tools=section.slice(section.indexOf("Advanced tools"));
+ assert.ok(section.indexOf("Advanced tools")>section.indexOf('id="perfectoBoard"'));
+ assert.doesNotMatch(tools,/<details[^>]* open/);
+ for(const id of ["ppShape","ppSplit","ppGrid","perfectoTheoryMilestones"])assert.ok(tools.includes(id));
 });
 
 test("Theoretical Knowledge milestones start at the next reachable multiple of five",()=>{
@@ -649,9 +635,9 @@ test("Perfecto target and cooking controls align from the top and stack cleanly 
   html.indexOf('id="perfectoNoData"'));
  assert.ok(controls.includes('class="perfecto-target-group"'));
  assert.ok(controls.includes('class="perfecto-tier-select"'));
- assert.ok(controls.includes('class="perfecto-cook-tier"'));
- for(const id of ["perfectoTarget","perfectoResetTarget","perfectoCookTier",
-  "perfectoCookTierHint"])assert.ok(controls.includes('id="'+id+'"'),id);
+ assert.ok(!controls.includes('class="perfecto-cook-tier"'));
+ for(const id of ["perfectoTarget","perfectoResetTarget","ppMode",
+  "ppModeHint"])assert.ok(controls.includes('id="'+id+'"'),id);
  assert.match(css,/\.perfecto-controls\s*\{\s*display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(205px,225px\);\s*align-items:start/);
  assert.match(css,/\.perfecto-target-group\s*\{display:grid;grid-template-columns:minmax\(0,1fr\) auto;gap:10px;align-items:end/);
  assert.match(css,/@media\(max-width:740px\)/);

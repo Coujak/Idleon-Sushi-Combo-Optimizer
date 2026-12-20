@@ -5100,3 +5100,31 @@ details summary{cursor:pointer;font-size:12px;font-weight:700;color:#9eb7c9}
  #lab-upgrade-catalog .lab-catalog-table th:first-child{width:36%}
  #lab-upgrade-catalog .lab-catalog-table th{padding-inline:6px}
 }
+
+/* Perfecto Planner */
+#perfectoPlanner h3{font-size:17px;color:#e0edf7;margin:20px 0 10px}
+#perfectoPlanner .perfecto-section-head h3{margin:0}
+#perfectoPlanner .perfecto-controls .perfecto-target-group:first-child{grid-template-columns:minmax(0,1fr) auto}
+#ppModeHint{grid-column:1/-1;margin:0}
+.pp-odds{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+.pp-odds :is(th,td){padding:12px;text-align:right;border-bottom:1px solid #314859;color:#d6e6f2}
+.pp-odds th:first-child{text-align:left}
+.pp-odds th{font-size:13px;color:#acbfce}
+.pp-odds tr>:last-child{background:#193b3e;color:#92edd1;font-weight:750}
+#ppEffort{color:#bcd6ee}
+#perfectoPlanner .perfecto-board-scroll{overflow:auto;max-width:100%;margin:14px 0}
+#perfectoBoard{margin:auto}
+.pp-tools>details{margin:8px 0;background:#112534;border:1px solid #334e61;border-radius:12px;padding:12px 14px;min-width:0;overflow-wrap:anywhere}
+.pp-tools>details>summary{font-size:14px;font-weight:700;cursor:pointer;color:#c7e3ee}
+.pp-tools .perfecto-controls input{width:100%;min-width:0}
+.pp-tools .perfecto-controls label{min-width:0}
+@media(max-width:580px){
+ #perfectoPlanner .perfecto-controls .perfecto-target-group:first-child{grid-template-columns:1fr}
+ .pp-odds thead th{white-space:nowrap;font-size:11px}
+ .pp-odds thead th:first-child{width:38%}
+ .pp-tools .perfecto-milestone-level-flow{grid-template-columns:1fr 14px 1fr;gap:2px}
+ .pp-tools .perfecto-milestone-goal>span{white-space:normal;line-height:11px}
+ .pp-odds :is(th,td){padding:9px 3px;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+ #perfectoBoard{grid-template-columns:repeat(15,38px);grid-auto-rows:49px;gap:2px;padding:4px}
+ #perfectoBoard img{max-width:25px;max-height:25px}
+}

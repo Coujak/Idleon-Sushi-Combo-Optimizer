@@ -67,19 +67,7 @@ test("Do not invent automatic cascades for ordinary merges or invalid events",()
  }),[]);
 });
 
-test("Perfecto UI automatically sequences Wind frames without incrementing merge step",()=>{
+test("The static planner does not load the animation or replay modules",()=>{
  const ui=readFileSync(new URL("../src/perfecto-ui.mjs",import.meta.url),"utf8");
- const css=readFileSync(new URL("../styles.css",import.meta.url),"utf8");
- assert.match(ui,/perfectoWindAnimationFrames\(previous\.board,current\.event\)/);
- assert.match(ui,/const play=\(\)=>\{/);
- assert.match(ui,/cascadeTimer=setTimeout\(play,/);
- assert.match(ui,/cascadeFrame=frames\[cursor\+\+\]/);
- assert.match(ui,/const frame=cascadeFrame&&actualFrame/);
- assert.match(ui,/cascadeToken\+\+/);
- assert.match(ui,/if\(cascadeTimer!==null\)clearTimeout\(cascadeTimer\)/);
- assert.match(ui,/btn\("Next"\)\.disabled=step<0\|\|done\|\|!!cascadeFrame/);
- assert.match(ui,/goToStep\(state\.step\+1,\{animate:true\}\)/);
- assert.match(ui,/goToStep\(state\.step-1\)/);
- assert.match(css,/perfecto-wind-impact/);
- assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.doesNotMatch(ui,/perfecto-wind-animation|createPerfectoInPlaceReplay|bindBoardReplay/);
 });
