@@ -8,8 +8,8 @@ const item=(tag,text,cls)=>{
  return e;
 };
 const round=n=>Number(n.toFixed(3));
-function button(label,run){
- const b=item("button",label);
+function button(label,run,style="secondary"){
+ const b=item("button",label,"button "+style);
  b.type="button";b.addEventListener("click",run);
  return b;
 }
@@ -59,11 +59,11 @@ function history(box,snapshot){
    show();
   }catch{view.replaceChildren(item("p","Browser storage unavailable."));}
  };
- controls.append(button("Save snapshot",()=>update(false)),button("Clear history",()=>update(true)));
+ controls.append(button("Save snapshot",()=>update(false)),button("Clear history",()=>update(true),"quiet"));
  box.append(item("p","Stores only the last 30 sets of summary numbers in this browser. Use one account per history.","hint"),controls,view);
  show();
 }
-export function renderAccount(save,open,production){
+export function renderAccount(save,production){
  const host=document.getElementById("accountReview");
  if(!host)return;
  host.replaceChildren();host.hidden=!save;
@@ -71,7 +71,7 @@ export function renderAccount(save,open,production){
  const {free,bonus,income,snapshot}=reviewAccount(save,production);
  const x=save.sushiCurrencyExternal,d=x?.details;
  const top=item("div",null,"account-actions");
- top.append(item("strong","Account check"),button("Review Doublers",()=>open("doubler")),button("Plan upgrades",()=>open("advisor")));
+ top.append(item("strong","Account check"));
  host.append(top);
  if(free.doubled&&free.withoutDoubler>=60)host.append(item("p","Reassign Bottomless Shakers. You reach the 60% cap without doubling it.","account-alert"));
  const math=detail("Account bonuses and calculations");

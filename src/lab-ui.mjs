@@ -1,4 +1,4 @@
-import {renderAccount,renderLoadout} from "./account-review-ui.mjs?v=1.55.4";
+import {renderAccount,renderLoadout} from "./account-review-ui.mjs?v=1.55.6";
 // Sushi Station Lab: lightweight, accessible navigation and account-aware
 // information panels. All imported JSON stays in memory on the user's device.
 import {sushiUpgradeIconPath,sushiTierIconPath,KNOWLEDGE_CATEGORIES} from "./sushi-reference.mjs?v=1.16.6";
@@ -1200,7 +1200,7 @@ export function initializeSushiLab(getSave){
  function refresh(){
   syncNavigationAccess();
   const production=renderOverview();
-  renderAccount(save(),name=>{setTab("upgrades");setUpgradeTab(name);},production);
+  renderAccount(save(),production);
   renderLoadout(save());
   renderCatalog();renderAdvisor();renderDoubler();renderKnowledge();
   perfectoUI.refresh();
