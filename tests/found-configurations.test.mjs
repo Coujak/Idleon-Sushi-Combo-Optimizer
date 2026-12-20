@@ -6,10 +6,10 @@ import {validateComboReplay} from "../src/optimizer-core.mjs";
 
 const positions=Array.from({length:100},(_,i)=>i);
 test("Found Configurations list contains separately selectable historical boards",()=>{
- const published=[1,2,3,4,5,6,7,8,9,10,11,12,13,18];
+ const published=Array.from({length:18},(_,i)=>i+1);
  assert.deepEqual(FOUND_CONFIGURATIONS.map(x=>x.number),
   published);
- assert.equal(new Set(FOUND_CONFIGURATIONS.map(x=>x.id )).size,published.length);
+ assert.equal(new Set(FOUND_CONFIGURATIONS.map(x=>x.id)).size,published.length);
 });
 test("Found Experiment 13 is one exact reproducible board and replay",()=>{
  const found=buildFoundConfiguration("experimental13",positions,64,58,25,true);
@@ -43,6 +43,10 @@ test("Menu entries reproduce their benchmark without additional optimization",()
   const replay=validateComboReplay(c.board,c.recordedSearch.moves,58,25,slots,64);
   assert.equal(replay.score,entry.benchmark,entry.name);
   assert.equal(replay.board[0],64);
+  if(entry.number>=14){
+   assert.equal(replay.merges,[93,92,91,93,94][entry.number-14]);
+   assert.equal(replay.repositions,entry.number===18?6:0);
+  }
  }
 });
 test("Recorded routes handle offset boards and reject gaps",()=>{

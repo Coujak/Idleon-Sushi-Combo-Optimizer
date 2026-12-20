@@ -6,7 +6,7 @@ import {buildTuned100Candidates} from "./tuned-preparation.mjs";
 import {searchLookaheadCombos} from "./lookahead-search.mjs";
 import {searchCombos} from "./merge-search.mjs";
 import {records,recordedCandidate} from "./recorded-experiments.mjs";
-import {replays} from "./experiment-replays.mjs";
+import {replays} from "./experiment-replays.mjs?v=1.57.2";
 
 const first=Object.freeze({id:"experimental1",number:1,name:"Experiment 1 · Wind Foundations",benchmark:51608});
 export const FOUND_CONFIGURATIONS=Object.freeze([first,...HISTORICAL_COMBO_STRATEGIES.map(entry=>
