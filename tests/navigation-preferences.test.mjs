@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {PLANNER_SUBTABS,UPGRADE_SUBTABS,PLANNER_TAB_KEY,UPGRADE_TAB_KEY,
@@ -34,4 +35,13 @@ test("Blocked or unavailable local storage never breaks navigation",()=>{
 test("Main navigation never stores imported game JSON",()=>{
  const source=readSubtab.toString()+rememberSubtab.toString();
  assert.doesNotMatch(source,/JSON\.stringify|Sushi|saveData|account/);
+});
+
+test("Importing or clearing a save leaves the restored planner panel under navigation control",()=>{
+ const app=readFileSync(new URL("../src/app.js",import.meta.url),"utf8");
+ const changes=app.slice(app.indexOf("function importSave("),app.indexOf('$("clearImport")'));
+ assert.ok(changes.includes("sushiLab.markImported()")&&changes.includes("sushiLab.clearImported()"));
+ for(const panel of ["solver","perfectoPlanner","knowledgePlanner"]){
+  assert.ok(!changes.includes('$("'+panel+'").classList'),panel+" visibility must follow the selected planner");
+ }
 });

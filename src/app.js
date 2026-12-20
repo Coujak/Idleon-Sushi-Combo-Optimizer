@@ -294,7 +294,7 @@ function importSave(data,label){
   imported=parsed;customBoard=null;applyImportedLimits();$("importError").classList.add("hidden");
   renderBoard(parsed.tiles,parsed.perfecto,parsed.slots,parsed.fires);
   if($("baseTier").value==="custom")renderCustomEditor();
-  $("solver").classList.remove("hidden");
+  // Planner navigation owns panel visibility, including after a saved choice is restored.
   $("solverNote").textContent="JSON loaded. Click Run optimizer to calculate a suggested preparation and merge sequence.";
   $("solverScoreBubble").classList.add("hidden");
   $("solverScoreLabel").textContent="Estimated combo score:";
@@ -323,7 +323,6 @@ $("parseJson").addEventListener("click",()=>{try{importSave(JSON.parse($("jsonIn
 $("jsonFile").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;try{importSave(JSON.parse(await f.text()),f.name);}catch(err){error(err);}});
 function clearImportedSave(){
  cancelRunningSearch();disposeReplay();imported=null;customBoard=null;
- $("solver").classList.add("hidden");
  $("jsonInput").value="";$("jsonFile").value="";
  $("board").replaceChildren();$("fireplaces").replaceChildren();
  $("importSummary").classList.add("hidden");
