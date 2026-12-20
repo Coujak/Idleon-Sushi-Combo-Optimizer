@@ -10,7 +10,9 @@ test("public release retains only approved Found Configurations",()=>{
  assert.match(app,/buildFoundConfiguration\(foundId,layoutPositions,maxTier,cap,chain,protectTier64\)/);
  assert.doesNotMatch(app,/privateExperiment|privateFound|privateReplay|unlockedExperiment14|PRIVATE_EXPERIMENT/);
  assert.doesNotMatch(html,/privateExperiment|Experiment 14\.0/);
- assert.doesNotMatch(catalog,/experimental14/);
+ assert.doesNotMatch(catalog,/experimental19|experiments\.enc|passphrase/i);
+ const release=readFileSync(projectFile("src/experiment-replays.mjs"),"utf8");
+ assert.doesNotMatch(release,/ciphertext|passphrase|privateSearch|experimental19/i);
  for(const file of ["src/private-experiment14.mjs","research/encrypt-experiment14.mjs","tests/private-experiment14.test.mjs"]){
   assert.equal(existsSync(projectFile(file)),false,file+" must remain development-only");
  }

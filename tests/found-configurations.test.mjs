@@ -6,10 +6,10 @@ import {validateComboReplay} from "../src/optimizer-core.mjs";
 
 const positions=Array.from({length:100},(_,i)=>i);
 test("Found Configurations list contains separately selectable historical boards",()=>{
- assert.equal(FOUND_CONFIGURATIONS.length,12);
+ const published=[1,2,3,4,5,6,7,8,9,10,11,12,13,18];
  assert.deepEqual(FOUND_CONFIGURATIONS.map(x=>x.number),
-  Array.from({length:12},(_,i)=>i+2));
- assert.equal(new Set(FOUND_CONFIGURATIONS.map(x=>x.id)).size,12);
+  published);
+ assert.equal(new Set(FOUND_CONFIGURATIONS.map(x=>x.id )).size,published.length);
 });
 test("Found Experiment 13 is one exact reproducible board and replay",()=>{
  const found=buildFoundConfiguration("experimental13",positions,64,58,25,true);
@@ -34,4 +34,25 @@ test("Found layouts are not reused at incompatible progression settings",()=>{
  assert.equal(buildFoundConfiguration("experimental13",positions,64,58,24,true),null);
  assert.equal(buildFoundConfiguration("experimental13",positions.slice(0,90),64,58,25,true),null);
  assert.equal(buildFoundConfiguration("experimental99",positions,64,58,25,true),null);
+});
+
+test("Menu entries reproduce their benchmark without additional optimization",()=>{
+ const slots=Array(120).fill(-1).fill(0,0,100);
+ for(const entry of FOUND_CONFIGURATIONS){
+  const c=buildFoundConfiguration(entry.id,positions,64,58,25,true);
+  const replay=validateComboReplay(c.board,c.recordedSearch.moves,58,25,slots,64);
+  assert.equal(replay.score,entry.benchmark,entry.name);
+  assert.equal(replay.board[0],64);
+ }
+});
+test("Recorded routes handle offset boards and reject gaps",()=>{
+ for(const entry of FOUND_CONFIGURATIONS.filter(x=>x.number>=14)){
+  const shifted=positions.map(x=>x+20);
+  const c=buildFoundConfiguration(entry.id,shifted,64,58,25,true);
+  const replay=validateComboReplay(c.board,c.recordedSearch.moves,58,25,Array(120).fill(0).fill(-1,0,20),64);
+  assert.equal(replay.score,entry.benchmark);
+  shifted[0]=0;
+  assert.equal(buildFoundConfiguration(entry.id,shifted,64,58,25,true),null);
+ }
+ assert.equal(buildFoundConfiguration("experimental19",positions,64,58,25,true),null);
 });

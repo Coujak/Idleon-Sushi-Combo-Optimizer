@@ -13,7 +13,7 @@ import {buildReplayGuide,nextWindReplayStep} from "./replay-guide.mjs?v=1.18.7";
 import {buildCandidates} from "./preparation-core.mjs?v=1.9.9";
 import {getModeCandidates} from "./optimizer-modes.mjs?v=7";
 import {comboSplitPercentages} from "./combo-split-strategies.mjs?v=7";
-import {FOUND_CONFIGURATIONS,buildFoundConfiguration} from "./found-configurations.mjs?v=1.18.0";
+import {FOUND_CONFIGURATIONS,buildFoundConfiguration} from "./found-configurations.mjs?v=1.57.1";
 import {searchLookaheadCombos} from "./lookahead-search.mjs?v=1.9.9";
 import {throwIfCancelled,yieldToUI} from "./optimizer-run.mjs?v=1.8.1";
 import {scanSplitDirectionsInParallel} from "./split-search-parallel.mjs?v=6";
@@ -773,7 +773,9 @@ async function showSolver(signal,foundId=null,savedOnly=false){
         throwIfCancelled(signal);
         const candidate=candidates[i];
         let search;
-        if(!foundInfo){
+        if(candidate.recordedSearch){
+         search=candidate.recordedSearch;
+        }else if(!foundInfo){
          const evaluated=screenV6Candidate(candidate,v6Settings,budgetV6.screen);
          search=evaluated.search;collectFinalist(evaluated);
         }else{
@@ -826,7 +828,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     // Never mutate the saved candidate's search object during refinement.
     solution={...selected,search:{...selected.search},
      testedCandidates:dualSplit?evaluatedCount:candidates.length};
-    if(foundInfo&&!winningIsFromCache&&!activeSearch?.keepBestRequested){
+    if(foundInfo&&!solution.recordedSearch&&!winningIsFromCache&&!activeSearch?.keepBestRequested){
      try{
       $("optimizerProgressText").textContent="Refining the best preparation…";
       await yieldToUI(signal);
@@ -987,6 +989,11 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   setComboScoreBubble(false,result.score);
   comboStats({solution,timing,settled,best:imported.sushi[4]?.[8],
    name:custom?"Custom board":optimizerModeLabel});
+  if(foundInfo&&verified.repositions&&!movementMittens){
+   const warning=$("cmWarning");
+   warning.textContent=("Movement Mittens are needed to perform these repositions in game. "+warning.textContent).trim();
+   warning.classList.remove("hidden");
+  }
   $("solverMoves").textContent=verified.merges;
   $("solverRepositions").textContent=verified.repositions;
   $("solverNote").textContent=(custom?"Custom board · V6 full-sequence refinement. ":
