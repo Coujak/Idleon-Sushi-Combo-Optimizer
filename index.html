@@ -25,6 +25,19 @@
 .da-choices{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));margin-top:12px}
 .da-choice{background:#11212e;padding:12px;border-radius:9px;display:grid;gap:4px;font-size:.88rem}
 .da-choice span{font-variant-numeric:tabular-nums;font-size:.82rem}
+</style><style>
+#cjLabs,#cjClose{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#172c39;border:1px solid #385266;color:#8af2d0;font:650 13px/1.2 system-ui,sans-serif;text-transform:none;letter-spacing:normal;cursor:pointer;padding:9px 12px;border-radius:10px;flex:none;min-height:36px;width:auto;box-shadow:none}
+#cjLabs span{color:inherit}#cjLabs:hover,#cjClose:hover,#cjDrawer a:hover{border-color:#72dfc3;background:#20403f}
+#cjLabs:focus-visible,#cjDrawer :focus-visible{outline:2px solid #7ffbd4;outline-offset:3px}
+.cjLine{display:flex;align-items:center;gap:15px;flex-wrap:wrap;margin-bottom:12px}.cjLine .hero-eyebrow{margin:0}
+#cjDrawer{position:fixed;box-sizing:border-box;inset:0 auto 0 0;margin:0;width:min(365px,94vw);max-width:none;height:100vh;height:100dvh;max-height:none;padding:24px 18px;color:#f1f7ff;background:linear-gradient(165deg,#18323b 0,#101c2d 190px,#0b1421 100%);border:0;border-right:1px solid #354b5b;border-radius:0;box-shadow:12px 0 55px #0005;overflow:auto;font:600 16px/1.4 system-ui,sans-serif}
+#cjDrawer:not([open]){display:none}#cjDrawer[open]{display:block;animation:cjSlide .23s ease-out}#cjDrawer::backdrop{background:#030a17a8;backdrop-filter:blur(3px)}
+#cjDrawer .cjTitle{display:flex;align-items:center;justify-content:space-between;margin:0 3px 25px;font-size:21px;letter-spacing:-.5px}
+#cjClose{width:36px;height:36px;font-size:22px;padding:0}#cjDrawer a{display:flex;align-items:center;gap:12px;border:1px solid #35465c;background:#19283c;color:#f3f7ff;text-decoration:none;border-radius:14px;margin:10px 0;padding:16px 12px;font-size:15px;text-align:left}
+#cjDrawer a[aria-current]{background:#153835;border-color:#62daba;color:#9df8da}#cjDrawer b{background:#0b1625;border-radius:12px;display:grid;place-items:center;width:44px;height:44px;font-size:25px;flex-shrink:0;color:#77e3c6}#cjDrawer small{display:block;color:#b3c3d8;border:0;background:none;padding:0;font:400 12px/1.5 system-ui,sans-serif;letter-spacing:0;white-space:normal;margin-top:3px}#cjDrawer em{margin-left:auto;font:600 19px system-ui;color:#94ead3}
+@keyframes cjSlide{from{transform:translateX(-100%)}to{transform:translateX(0)}}@media(prefers-reduced-motion:reduce){#cjDrawer[open]{animation:none}}
+@media(max-width:700px){header .wrap.row{height:auto;min-height:68px;padding:10px 0}#cjLabs{padding:8px 9px}.cjLine{gap:9px}.cjLine .hero-eyebrow{font-size:10px}}
+@media(max-width:520px){header .wrap.row #cjLabs span,header .wrap.row .logo{display:none}header .wrap.row h1{margin:0}header .wrap.row{gap:6px}header .wrap.row button{padding:8px}header .wrap.row small{font-size:9px}}
 </style></head>
 <body>
 <div id="labBoot">
@@ -59,7 +72,7 @@
 })();
 </script>
 <link rel="stylesheet" href="styles.css?v=1.57.0"><link rel="stylesheet" href="knowledge-guide.css?v=2">
-<main class="shell" inert><header class="hero"><div class="hero-copy"><div class="eyebrow hero-eyebrow"><span class="eyebrow-dot"></span> IDLEON · SUSHI STATION TOOLKIT</div><h1>Sushi Station <span>Lab <small id="labVersion" hidden title="Loaded Sushi Station Lab version"></small></span></h1><p>Your Sushi Station companion: explore your account, plan the next upgrade, study knowledge tiers, and optimize your Combo Meter.</p><div class="hero-chips"><span>✦ Account overview</span><span>↗ Combo Meter planner</span><span>◈ Upgrade & Knowledge guides</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-orbit"></div><img src="assets/sushi-station-lab-logo.png?v=1" alt=""></div></header>
+<main class="shell" inert><header class="hero"><div class="hero-copy"><div class="cjLine"><button type="button" id="cjLabs" aria-label="Switch labs" title="Switch labs" aria-haspopup="dialog" aria-controls="cjDrawer" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 4h16M2 10h12M2 16h16"/></svg><span>Labs</span></button><div class="eyebrow hero-eyebrow"><span class="eyebrow-dot"></span> IDLEON · SUSHI STATION TOOLKIT</div></div><h1>Sushi Station <span>Lab <small id="labVersion" hidden title="Loaded Sushi Station Lab version"></small></span></h1><p>Your Sushi Station companion: explore your account, plan the next upgrade, study knowledge tiers, and optimize your Combo Meter.</p><div class="hero-chips"><span>✦ Account overview</span><span>↗ Combo Meter planner</span><span>◈ Upgrade & Knowledge guides</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-orbit"></div><img src="assets/sushi-station-lab-logo.png?v=1" alt=""></div></header>
 <nav class="lab-navigation" aria-label="Sushi Station sections" role="tablist">
 <button type="button" class="lab-nav-button" role="tab" data-lab-target="overview" aria-controls="lab-overview" aria-selected="true">Overview</button>
 <button type="button" class="lab-nav-button" role="tab" data-lab-target="planners" aria-controls="lab-planners" aria-selected="false" aria-disabled="true" aria-describedby="labNavigationHint" title="Import a Sushi Station JSON save to unlock" disabled>Planners</button>
@@ -535,4 +548,18 @@
  <p id="labKnowledgeEmpty" class="hint lab-empty-state hidden">No Sushi tiers match the selected filters.</p>
  <p class="hint lab-disclaimer">Permanent tier rewards appear beneath each Sushi name. Knowledge Bonus shows the current effect with its value and the projected next-level effect, including the 2× Perfecto effect where unlocked. The original Perfecto icon marks Perfectos; undiscovered tiers show a base Lv 1 preview only. “Ready to level” means imported EXP reaches the next-level requirement, not an automatic level-up. Missing save data remains unavailable.</p>
 </section></div>
-</main><script id="labEntry" type="module" src="src/app.js?v=1.57.2"></script></body></html>
+</main><script id="labEntry" type="module" src="src/app.js?v=1.57.2"></script><dialog id="cjDrawer" aria-labelledby="cjTitle"><div class="cjTitle" id="cjTitle">Coujak Labs<button type="button" id="cjClose" aria-label="Close menu" autofocus>×</button></div><a aria-current="page" href="https://coujak.github.io/Idleon-Sushi-Combo-Optimizer/"><b aria-hidden="true">🍣</b><div>Sushi Station Lab<small>Sushi tiers, upgrades and combos</small></div><em aria-hidden="true">✓</em></a><a href="https://coujak.github.io/Idleon-Tower-Defense-Lab/"><b aria-hidden="true">♜</b><div>Tower Defense Lab<small>Tower layouts and wave replays</small></div><em aria-hidden="true">→</em></a></dialog>
+<script>
+(()=>{
+ const btn=document.getElementById('cjLabs'),drawer=document.getElementById('cjDrawer');
+ btn.addEventListener('click',()=>{drawer.showModal();btn.setAttribute('aria-expanded','true')});
+ document.getElementById('cjClose').onclick=()=>drawer.close();
+ drawer.addEventListener('click',e=>{
+ if(e.target.closest('[aria-current]')){e.preventDefault();drawer.close();return}
+ if(e.target.closest('a')){drawer.close();return}
+ if(e.target===drawer&&e.clientX>=drawer.getBoundingClientRect().right)drawer.close()
+ });
+ drawer.addEventListener('keydown',e=>e.stopPropagation());
+ drawer.addEventListener('close',()=>{btn.setAttribute('aria-expanded','false');btn.focus({preventScroll:true})});
+})();
+</script></body></html>
