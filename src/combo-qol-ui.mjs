@@ -79,3 +79,40 @@ export function decoratePreparedCell(cell,status){
   cell.append(element("span","combo-cell-status combo-status-slot","↔"));
  }
 }
+
+// The imported comparison and the player's manual checks are independent.
+export function setupPrepChecks(panel,grid){
+ const bar=element("div","prep-actions");
+ const label=element("label"),markers=element("input");
+ markers.type="checkbox";
+ const key="sushi.preparation.hideMarkers";
+ markers.checked=true;
+ try{markers.checked=localStorage.getItem(key)!=="1";}catch{}
+ const sync=()=>panel.classList.toggle("prep-clean",!markers.checked);
+ sync();
+ markers.onchange=()=>{
+  sync();
+  try{localStorage.setItem(key,markers.checked?"0":"1");}catch{}
+ };
+ label.append(markers,"Show markers");
+ const counter=element("span","hint");
+ counter.setAttribute("aria-live","polite");
+ const clear=element("button","button secondary","Clear checks");
+ clear.type="button";
+ const tiles=grid.querySelectorAll("button.tile");
+ function update(){
+  const done=grid.querySelectorAll('button.tile[aria-pressed="true"]').length;
+  counter.textContent=done+" / "+tiles.length+" checked";
+  clear.disabled=done===0;
+ }
+ for(const tile of tiles)tile.onclick=()=>{
+  tile.setAttribute("aria-pressed",String(tile.getAttribute("aria-pressed")!=="true"));
+  update();
+ };
+ clear.onclick=()=>{
+  for(const tile of tiles)tile.setAttribute("aria-pressed","false");
+  update();
+ };
+ update();
+ bar.append(label,counter,clear);panel.append(bar);
+}

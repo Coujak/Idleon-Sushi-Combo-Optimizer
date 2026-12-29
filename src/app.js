@@ -23,7 +23,7 @@ import {buildNovelSplitCandidates} from "./split-research-round.mjs?v=1.18.6";
 import {researchContext,loadResearchHistory,rememberEvaluatedBoards,rememberBestCandidate,
  resetResearchHistory,exportResearchData,importResearchData} from "./research-memory.mjs?v=7";
 import {comparePreparedBoard} from "./combo-qol.mjs?v=1.18.6";
-import {renderComboReport,decoratePreparedCell} from "./combo-qol-ui.mjs?v=1.18.8";
+import {renderComboReport,decoratePreparedCell,setupPrepChecks} from "./combo-qol-ui.mjs?v=1.58.1";
 import {searchCombos} from "./merge-search.mjs?v=1.9.9";
 import {MODE_CATALOG,getModeInfo,modeOptionLabel,modeDisplayLabel} from "./mode-catalog.mjs?v=1.17.1";
 const $=id=>document.getElementById(id);
@@ -1064,6 +1064,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     legend.className="legend optimizer-board-legend";
     const addKey=(symbolClass,labelText,symbolText="")=>{
       const item=document.createElement("span");
+      if(symbolClass.startsWith("combo-cell-status"))item.className="prep-key";
       const sample=document.createElement("i");sample.className=symbolClass;
       sample.setAttribute("aria-hidden","true");
       if(symbolText)sample.textContent=symbolText;
@@ -1089,13 +1090,15 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     legendHint.className="hint optimizer-legend-hint";
     legendHint.textContent=(sectionInfo?
      "Hover or focus a section card to highlight its tiles; click to pin it. ":"")+
-     "Hover over a tile for its plate type and position.";
+     (showTiers?"Click a tile to check it off. Click again to undo.":"Hover over a tile for its plate type and position.");
     root.append(legendHint);
     const scroll=document.createElement("div");scroll.className="board-scroll optimizer-board-scroll";
     const grid=document.createElement("div");grid.className="board optimizer-board"+(sectionInfo?" prepared-section-board":"");
     for(let i=0;i<BOARD_CELLS;i++){
       const slot=recommendedSlots[i]??-1,tier=values[i]??0;
-      const cell=document.createElement("div");
+      const checkable=showTiers&&slot>=0&&tier>0;
+      const cell=document.createElement(checkable?"button":"div");
+      if(checkable){cell.type="button";cell.setAttribute("aria-pressed","false");}
       cell.className="tile"+(slot>=0?" slot-"+slot:" locked")+(showTiers&&tier<1?" empty":"");
       if(sectionInfo?.roles[i])cell.classList.add("prepared-"+sectionInfo.roles[i]);
       if(sectionInfo?.protectedPosition===i)cell.classList.add("prepared-protected");
@@ -1108,6 +1111,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
       else if(slot>=0&&!showTiers){const dot=document.createElement("span");dot.className="slot-marker";dot.textContent="•";cell.append(dot);}
       const role=sectionInfo?.roles[i]==="supply"?(sectionInfo.protectedPosition!==null&&i===sectionInfo.protectedPosition?" · Protected anchor / supply section":" · Supply / tools"):sectionInfo?.roles[i]==="chain"?" · Fixed Wind chain":"";
       cell.title="Position "+(i+1)+" · "+(SLOT_NAMES[slot]??"Locked")+(showTiers&&tier>0?" · Tier "+tier:"")+role+(reserved.has(i)?" · Preserved":"");
+      if(checkable)cell.setAttribute("aria-label",cell.title);
       if(!showTiers&&slots[i]!==slot){
         cell.classList.add("cm-change");
         cell.textContent="↔";
@@ -1166,6 +1170,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
         });
       }
     }
+    if(showTiers)setupPrepChecks(root,grid);
     scroll.append(grid);root.append(scroll);
   }
   make([],false);
