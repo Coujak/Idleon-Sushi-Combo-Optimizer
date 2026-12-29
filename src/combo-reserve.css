@@ -1,0 +1,15 @@
+#reserveButton{align-self:flex-end;white-space:nowrap}
+#reserveDialog{width:min(1020px,96vw);max-width:96vw;max-height:94dvh;padding:clamp(12px,2vw,22px);border:1px solid #395f56;border-radius:18px;background:#102622;color:#edf9f4;box-shadow:0 20px 80px #0009;overflow:auto}
+#reserveDialog::backdrop{background:#03110edd}
+#reserveDialog[open]{display:flex;flex-direction:column;gap:12px}
+#reserveDialog :is(h2,p){margin:0}
+#reserveDialog .board-scroll{min-height:90px;overflow:auto}
+#reserveBoard{min-width:680px;grid-template-columns:repeat(15,minmax(0,1fr));gap:4px}
+#reserveBoard button{cursor:pointer;padding:0;position:relative}
+#reserveBoard button:is(:hover,:focus-visible){outline:2px solid #86ffdf;outline-offset:0}
+#reserveBoard [aria-pressed=true],.tile.sushi-reserved{box-shadow:inset 0 0 0 3px #ffcf66}
+#reserveBoard [aria-pressed=true]::after,.tile.sushi-reserved::after{content:"🔒";position:absolute;top:1px;right:1px;padding:2px;background:#162820ed;font-size:13px;line-height:1.1;z-index:6;border-radius:5px;pointer-events:none}
+.reserve-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#reserveCount{margin-right:auto;color:#ffdb8a}
+.reserve-swaps{margin-bottom:14px}
+@media(max-width:520px){#reserveCount{flex-basis:100%}.reserve-actions button{flex:1;padding:8px}}

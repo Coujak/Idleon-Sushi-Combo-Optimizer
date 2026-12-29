@@ -1,3 +1,4 @@
+import {planReserve,restoreReserve,setupReservePicker,showReservePlan} from "./combo-reserve.mjs?v=1.58.0";
 import {adaptiveRun,setupBudgets,classicMode} from "./adaptive-ui.mjs";
 import {compatible} from "./adaptive-search.mjs";
 import {setupComboModes,comboStats,mountComboViews,tierChecklist} from "./combo-workspace.mjs?v=1.57.0";
@@ -295,11 +296,12 @@ function renderBoard(tiles,perfecto,slots,fires){
   $("boardStatus").textContent=filled+" sushi tiles";
   $("boardDetails").textContent=filled+" occupied slots · "+slots.filter(n=>n>=0).length+" / 100 unlocked slots across an 8×15 board · "+fires.filter(n=>n>=0).length+" fireplaces. Select a plate to inspect it, or hover over a fireplace for details.";
 }
+const reservePicker=setupReservePicker(addSushiVisual,disposeReplay);
 function importSave(data,label){
   const parsed=decodeSave(data);
   cancelRunningSearch();
   disposeReplay();
-  imported=parsed;customBoard=null;applyImportedLimits();$("importError").classList.add("hidden");
+  imported=parsed;reservePicker.reset(parsed);customBoard=null;applyImportedLimits();$("importError").classList.add("hidden");
   renderBoard(parsed.tiles,parsed.perfecto,parsed.slots,parsed.fires);
   if($("baseTier").value==="custom")renderCustomEditor();
   // Planner navigation owns panel visibility, including after a saved choice is restored.
@@ -330,7 +332,7 @@ $("pasteToggle").addEventListener("click",()=>{const open=$("pasteArea").classLi
 $("parseJson").addEventListener("click",()=>{try{importSave(JSON.parse($("jsonInput").value),"Pasted JSON");}catch(e){error(e);}});
 $("jsonFile").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;try{importSave(JSON.parse(await f.text()),f.name);}catch(err){error(err);}});
 function clearImportedSave(){
- cancelRunningSearch();disposeReplay();imported=null;customBoard=null;
+ cancelRunningSearch();disposeReplay();imported=null;reservePicker.reset(null);customBoard=null;
  $("jsonInput").value="";$("jsonFile").value="";
  $("board").replaceChildren();$("fireplaces").replaceChildren();
  $("importSummary").classList.add("hidden");
@@ -545,18 +547,20 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   if(!foundInfo&&v6Settings.mergeTime>=v6Settings.timeout)
    throw Error("Manual merge time must be shorter than the combo timeout.");
   const adaptive=!classicMode&&!custom&&!foundInfo;
+  const plan=adaptive?planReserve(imported.tiles,slots,reservePicker.selected,protectTier64,maxTier):null;
+  const reserved=new Set(plan?.reserve);
   let solution,previousRecord,adaptiveNote;
   const dualSplit=!custom&&!foundInfo&&!adaptive&&["optimizer1","optimizer2","optimizer3","optimizer4","optimizer5"].includes(optimizerMode);
   let evaluatedCount=0,persistWinner;
   if(adaptive){
-   const layout=arrangements[0],controller=activeSearch;
+   const layout=plan?{slots:plan.masked,name:"Current positions"}:arrangements[0],controller=activeSearch;
    optimizerModeLabel="Adaptive · "+$("adaptiveBudget").selectedOptions[0].textContent;
    const output=await adaptiveRun({...v6Settings,slots:layout.slots,layoutName:layout.name,
-    protectHighest:protectTier64,selectedBase},savedOnly,controller,score=>{
+    protectHighest:plan?plan.needsAnchor:protectTier64,selectedBase},savedOnly,controller,score=>{
      if(score!=null){controller.hasResult=true;setComboScoreBubble(true,score);updateCancelControls("running");}
    });
    if(controller!==activeSearch||signal.aborted&&!controller.keepBestRequested)throw new DOMException("Cancelled","AbortError");
-   solution=output.solution;previousRecord=output.previous;adaptiveNote=output.note;
+   solution=restoreReserve(output.solution,plan);previousRecord=output.previous;adaptiveNote=output.note;
   }else{
   const shortlist=new Map();
   const boardKeys=new Set();
@@ -980,6 +984,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   $("timingStatus").className=timing.valid?"timing-good":"timing-bad";
   $("timingDetails").textContent="Estimated execution: "+timing.totalDuration.toFixed(1)+"s · Tightest interval margin: "+(timing.minimumMargin===null?"—":timing.minimumMargin.toFixed(1)+"s")+" · Repositioning does not refresh the combo timer; merging does.";
   const settled=checkSettledReplay(solution.board,result.moves,cap,chain,recommendedSlots,maxTier);
+  if(plan&&settled.firstDifference)throw Error("East Wind changed the preserved route. Run the search again.");
   if(settled.firstDifference){
     $("timingDetails").textContent+=" Waiting for each Wind cascade changes action "+settled.firstDifference+
       (settled.blocked?". Action "+settled.blocked+" then becomes invalid.":". Settled score: "+formatCompactNumber(settled.score)+".");
@@ -988,7 +993,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   }
   setComboScoreBubble(false,result.score);
   comboStats({solution,timing,settled,best:imported.sushi[4]?.[8],
-   name:custom?"Custom board":optimizerModeLabel});
+   name:custom?"Custom board":optimizerModeLabel+(plan?" · "+reserved.size+" preserved · See Preparation for swaps":"")});
   if(foundInfo&&verified.repositions&&!movementMittens){
    const warning=$("cmWarning");
    warning.textContent=("Movement Mittens are needed to perform these repositions in game. "+warning.textContent).trim();
@@ -1014,7 +1019,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
    " (working tier T"+solution.workingTier+
    (solution.referenceExperiment?", learned from historical Exp "+solution.referenceExperiment:"")+
    "). Historical scores do not transfer to these settings.";
-  if(!custom&&protectTier64)$("solverNote").textContent+=" The protected Tier "+(maxTier>=64?maxTier:64)+" is placed in the first unlocked slot of the suggested layout."; 
+  if(!custom&&!plan&&protectTier64)$("solverNote").textContent+=" The protected Tier "+(maxTier>=64?maxTier:64)+" is placed in the first unlocked slot of the suggested layout.";
   preparedOutlineCleanup();preparedOutlineCleanup=()=>{};
   const workspace=$("solverSteps");
   const panels=["slots","prep","sequence"].map(name=>{
@@ -1028,8 +1033,8 @@ async function showSolver(signal,foundId=null,savedOnly=false){
    changed+" highlighted positions differ. Empty those plates before moving them. Hover to see each change.":
    "Your current plates already match the plan.";
   root.append(layoutInfo);
-  const sections=custom?null:getPreparedBoardSections(solution,recommendedSlots);
-  const comparison=comparePreparedBoard(imported.tiles,slots,solution.board,recommendedSlots);
+  const sections=custom||plan?null:getPreparedBoardSections(solution,recommendedSlots);
+  const comparison=comparePreparedBoard(plan?.after??imported.tiles,slots,solution.board,recommendedSlots);
   function make(values,showTiers,sectionInfo=null){
     let guide=null,supply=null,chainGuide=null;
     if(sectionInfo){
@@ -1097,11 +1102,12 @@ async function showSolver(signal,foundId=null,savedOnly=false){
       if(sectionInfo?.firstEnginePosition===i)cell.classList.add("prepared-engine-start");
       if(slot>=0&&showTiers&&tier>0){
         addSushiVisual(cell,tier);
-        if(values===solution.board)decoratePreparedCell(cell,comparison.statuses[i]);
+        if(reserved.has(i))cell.classList.add("sushi-reserved");
+        else if(values===solution.board)decoratePreparedCell(cell,comparison.statuses[i]);
       }
       else if(slot>=0&&!showTiers){const dot=document.createElement("span");dot.className="slot-marker";dot.textContent="•";cell.append(dot);}
       const role=sectionInfo?.roles[i]==="supply"?(sectionInfo.protectedPosition!==null&&i===sectionInfo.protectedPosition?" · Protected anchor / supply section":" · Supply / tools"):sectionInfo?.roles[i]==="chain"?" · Fixed Wind chain":"";
-      cell.title="Position "+(i+1)+" · "+(SLOT_NAMES[slot]??"Locked")+(showTiers&&tier>0?" · Tier "+tier:"")+role;
+      cell.title="Position "+(i+1)+" · "+(SLOT_NAMES[slot]??"Locked")+(showTiers&&tier>0?" · Tier "+tier:"")+role+(reserved.has(i)?" · Preserved":"");
       if(!showTiers&&slots[i]!==slot){
         cell.classList.add("cm-change");
         cell.textContent="↔";
@@ -1164,7 +1170,9 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   }
   make([],false);
   root=panels[1];
-  root.append(tierChecklist(solution.board,recommendedSlots,imported.tiles));
+  if(plan)showReservePlan(root,plan);
+  root.append(tierChecklist(solution.board,plan?.masked??recommendedSlots,
+   plan?plan.after.map((t,i)=>reserved.has(i)?-1:t):imported.tiles));
   make(solution.board,true,sections);
   $("cmReport").replaceChildren();
   renderComboReport($("cmReport"),{solution,previousBest:previousRecord??null});
@@ -1269,6 +1277,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
       const missing=!tierChanged&&tile.classList.contains("sushi-art-missing");
       tile.className="tile"+(type>=0?" slot-"+type:" locked")+(tier<1?" empty":"")+
         (missing?" sushi-art-missing":"");
+      if(reserved.has(i))tile.classList.add("sushi-reserved");
       if(tierChanged){
         tile.replaceChildren();
         tile.dataset.replayTier=String(tier);
