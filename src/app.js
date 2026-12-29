@@ -1,3 +1,4 @@
+import {setupLastLayout} from "./last-layout.mjs?v=1.59.0";
 import {planReserve,restoreReserve,setupReservePicker,showReservePlan} from "./combo-reserve.mjs?v=1.58.0";
 import {adaptiveRun,setupBudgets,classicMode} from "./adaptive-ui.mjs";
 import {compatible} from "./adaptive-search.mjs";
@@ -59,7 +60,9 @@ function setComboScoreBubble(running,score=null){
  $("solverScore").textContent=Number.isFinite(score)?formatCompactNumber(score):"—";
 }
 function cancelRunningSearch(){activeSearch?.abort();}
+let lastLayout;
 function disposeReplay(){
+ lastLayout?.detach();
  replayCleanup();replayCleanup=()=>{};
  preparedOutlineCleanup();preparedOutlineCleanup=()=>{};
  for(const id of ["solverResults","solverScoreBubble","optimizerProgress","cmError"])$(id).classList.add("hidden");
@@ -548,7 +551,6 @@ async function showSolver(signal,foundId=null,savedOnly=false){
    throw Error("Manual merge time must be shorter than the combo timeout.");
   const adaptive=!classicMode&&!custom&&!foundInfo;
   const plan=adaptive?planReserve(imported.tiles,slots,reservePicker.selected,protectTier64,maxTier):null;
-  const reserved=new Set(plan?.reserve);
   let solution,previousRecord,adaptiveNote;
   const dualSplit=!custom&&!foundInfo&&!adaptive&&["optimizer1","optimizer2","optimizer3","optimizer4","optimizer5"].includes(optimizerMode);
   let evaluatedCount=0,persistWinner;
@@ -979,6 +981,17 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   const timeout=Math.max(.1,Number($("comboTimeout").value)||5.5);
   const moveTime=Math.max(.1,Number($("mergeTime").value)||1.5);
   const relocationTime=Math.max(.1,Number($("relocationTime").value)||.6);
+  const state={solution,verified,slots,tiles:imported.tiles,bestScore:imported.sushi[4]?.[8],
+   cap,chain,maxTier,timeout,moveTime,relocationTime,plan,custom,protectTier64,movementMittens,
+   foundInfo,optimizerModeLabel,adaptive,adaptiveNote,dualSplit,savedOnly,evaluatedCount,previousRecord};
+  renderSolution(state);
+  return state;
+}
+function renderSolution({solution,verified,slots,tiles,bestScore,cap,chain,maxTier,timeout,moveTime,
+  relocationTime,plan,custom,protectTier64,movementMittens,foundInfo,optimizerModeLabel,adaptive,
+  adaptiveNote,dualSplit,savedOnly,evaluatedCount,previousRecord}){
+  const result=solution.search,recommendedSlots=solution.slots??slots,reserved=new Set(plan?.reserve);
+  const mode="descending domino";
   const timing=validateTiming(result.moves,timeout,moveTime,relocationTime);
   $("timingStatus").textContent=timing.valid?"Timing feasible under assumptions":"Timing infeasible under assumptions";
   $("timingStatus").className=timing.valid?"timing-good":"timing-bad";
@@ -992,7 +1005,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
     $("timingStatus").className="timing-bad";
   }
   setComboScoreBubble(false,result.score);
-  comboStats({solution,timing,settled,best:imported.sushi[4]?.[8],
+  comboStats({solution,timing,settled,best:bestScore,
    name:custom?"Custom board":optimizerModeLabel+(plan?" · "+reserved.size+" preserved · See Preparation for swaps":"")});
   if(foundInfo&&verified.repositions&&!movementMittens){
    const warning=$("cmWarning");
@@ -1034,7 +1047,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
    "Your current plates already match the plan.";
   root.append(layoutInfo);
   const sections=custom||plan?null:getPreparedBoardSections(solution,recommendedSlots);
-  const comparison=comparePreparedBoard(plan?.after??imported.tiles,slots,solution.board,recommendedSlots);
+  const comparison=comparePreparedBoard(plan?.after??tiles,slots,solution.board,recommendedSlots);
   function make(values,showTiers,sectionInfo=null){
     let guide=null,supply=null,chainGuide=null;
     if(sectionInfo){
@@ -1177,7 +1190,7 @@ async function showSolver(signal,foundId=null,savedOnly=false){
   root=panels[1];
   if(plan)showReservePlan(root,plan);
   root.append(tierChecklist(solution.board,plan?.masked??recommendedSlots,
-   plan?plan.after.map((t,i)=>reserved.has(i)?-1:t):imported.tiles));
+   plan?plan.after.map((t,i)=>reserved.has(i)?-1:t):tiles));
   make(solution.board,true,sections);
   $("cmReport").replaceChildren();
   renderComboReport($("cmReport"),{solution,previousBest:previousRecord??null});
@@ -1820,6 +1833,7 @@ async function executeConfiguredSearch(foundId=null,savedOnly=false){
   disposeReplay();
   const controller=new AbortController();
   activeSearch=controller;
+  lastLayout.refresh();
   $("cmModes").inert=true;
   $("adaptiveControls").inert=$("cmAdvanced").inert=true;
   controller.keepBestRequested=false;controller.hasResult=false;
@@ -1842,8 +1856,9 @@ async function executeConfiguredSearch(foundId=null,savedOnly=false){
     // Let the browser paint the Cancel controls before preparing a large
     // candidate catalogue, which otherwise blocks the main JS thread.
     await yieldToUI(controller.signal);
-    await showSolver(controller.signal,foundId,savedOnly);
+    const state=await showSolver(controller.signal,foundId,savedOnly);
     if(!controller.keepBestRequested)throwIfCancelled(controller.signal);
+    if(state&&!foundId&&!savedOnly)lastLayout.remember(state);
     $("solverResults").classList.remove("hidden");
     $("solverScoreBubble").classList.add("hidden");
     $("optimizerProgressText").textContent=controller.keepBestRequested?
@@ -1865,6 +1880,7 @@ async function executeConfiguredSearch(foundId=null,savedOnly=false){
   }finally{
     if(activeSearch===controller){
       activeSearch=null;
+      lastLayout.refresh();
       $("cmModes").inert=false;
       $("adaptiveControls").inert=$("cmAdvanced").inert=false;
       $("optimizerProgress").classList.add("hidden");
@@ -1888,6 +1904,7 @@ $("runFoundConfiguration").addEventListener("click",()=>{
  if(foundId)executeConfiguredSearch(foundId);
 });
 
+lastLayout=setupLastLayout(renderSolution,disposeReplay,()=>!!activeSearch);
 setupBudgets();
 setupComboModes(disposeReplay,classicMode);
 // All startup controls and planners are now initialized.

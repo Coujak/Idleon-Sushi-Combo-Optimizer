@@ -27,3 +27,10 @@
 .cm-prep .optimizer-board button.tile[aria-pressed=true]{outline:2px solid #74e4b0;outline-offset:-2px}
 .cm-prep button.tile[aria-pressed=true]::before{content:"✓";position:absolute;inset:0;display:grid;place-items:center;z-index:5;background:#05281f99;color:#9effcd;font:bold 26px/1 system-ui;text-shadow:0 1px 4px #071d18;pointer-events:none;border-radius:inherit}
 .cm-prep .optimizer-board button.tile:is(:hover,:focus-visible){outline:2px solid white;outline-offset:-2px}
+
+#lastFromPlanner{align-self:flex-end}
+#lastLayoutDialog{box-sizing:border-box;width:min(1200px,96vw);max-width:96vw;max-height:94dvh;padding:0 clamp(12px,2vw,22px) 20px;border:1px solid #395f56;border-radius:18px;background:#102622;color:#edf9f4;overflow:auto}
+#lastLayoutDialog::backdrop{background:#03110edd}
+#lastLayoutDialog .last-title{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;background:#102622;padding:14px 0;border-bottom:1px solid #395f56}
+#lastLayoutTitle{margin:0 auto 0 0;font-size:clamp(16px,3vw,22px)}
+#lastLayoutDialog .last-title button{padding:7px 11px}
