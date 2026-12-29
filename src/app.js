@@ -1,4 +1,4 @@
-import {setupLastLayout} from "./last-layout.mjs?v=1.59.0";
+import {setupLastLayout} from "./last-layout.mjs?v=1.59.1";
 import {planReserve,restoreReserve,setupReservePicker,showReservePlan} from "./combo-reserve.mjs?v=1.58.0";
 import {adaptiveRun,setupBudgets,classicMode} from "./adaptive-ui.mjs";
 import {compatible} from "./adaptive-search.mjs";
