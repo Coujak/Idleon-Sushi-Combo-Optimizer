@@ -24,7 +24,7 @@ import {buildNovelSplitCandidates} from "./split-research-round.mjs?v=1.18.6";
 import {researchContext,loadResearchHistory,rememberEvaluatedBoards,rememberBestCandidate,
  resetResearchHistory,exportResearchData,importResearchData} from "./research-memory.mjs?v=7";
 import {comparePreparedBoard} from "./combo-qol.mjs?v=1.18.6";
-import {renderComboReport,decoratePreparedCell,setupPrepChecks} from "./combo-qol-ui.mjs?v=1.58.1";
+import {renderComboReport,decoratePreparedCell,setupPrepChecks} from "./combo-qol-ui.mjs?v=1.59.2";
 import {searchCombos} from "./merge-search.mjs?v=1.9.9";
 import {MODE_CATALOG,getModeInfo,modeOptionLabel,modeDisplayLabel} from "./mode-catalog.mjs?v=1.17.1";
 const $=id=>document.getElementById(id);

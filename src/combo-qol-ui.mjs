@@ -63,6 +63,9 @@ export function renderComboReport(root,{solution,previousBest}){
  root.append(scorePanel);
 }
 export function decoratePreparedCell(cell,status){
+ cell.dataset.status=status??"";
+ cell.querySelector(".combo-cell-status")?.remove();
+ cell.classList.remove("combo-cell-correct","combo-cell-misplaced","combo-cell-missing","combo-cell-wrong-slot");
  if(status==="correct"){
   cell.classList.add("combo-cell-correct");
   const tick=element("span","combo-cell-status combo-status-correct","✓");
@@ -105,12 +108,20 @@ export function setupPrepChecks(panel,grid){
   counter.textContent=done+" / "+tiles.length+" checked";
   clear.disabled=done===0;
  }
- for(const tile of tiles)tile.onclick=()=>{
-  tile.setAttribute("aria-pressed",String(tile.getAttribute("aria-pressed")!=="true"));
-  update();
- };
+ const original=new Map();
+ function check(tile,done){
+  tile.setAttribute("aria-pressed",String(done));
+  decoratePreparedCell(tile,done?"correct":original.get(tile));
+ }
+ for(const tile of tiles){
+  original.set(tile,tile.dataset.status);
+  tile.onclick=()=>{
+   check(tile,tile.getAttribute("aria-pressed")!=="true");
+   update();
+  };
+ }
  clear.onclick=()=>{
-  for(const tile of tiles)tile.setAttribute("aria-pressed","false");
+  for(const tile of tiles)if(tile.getAttribute("aria-pressed")==="true")check(tile,false);
   update();
  };
  update();
